@@ -1614,7 +1614,7 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
       <button class="btn btn-ghost btn-sm so-admin" onclick="openAbasModal()" title="Renomear as guias (só Administrador)">✎ Guias</button>
       <button class="btn btn-ghost btn-sm so-admin" onclick="opPreviewToggle()" title="Ver como o Operador enxerga no celular">📱 Ver como Operador</button>
       <span class="tag" id="sync-status">Nuvem: conectando…</span>
-      <button class="btn btn-ghost btn-sm btn-baixar-relprod btn-resumo-dl" id="btn-baixar-resumo" onclick="baixarResumo()" title="Baixa uma imagem (PNG) com as Cargas no Piso, o Resumo da Distribuição, o Painel Cargas Montadas e a Produtividade Dia — Agrupamento">⬇ Resumo</button>
+      <button class="btn btn-ghost btn-sm btn-baixar-relprod btn-resumo-dl" id="btn-baixar-resumo" onclick="resumoMenu(event)" title="Baixar a foto (PNG) ou imprimir: Cargas no Piso, o Resumo da Distribuição, o Painel Cargas Montadas e a Produtividade Dia — Agrupamento">⬇ Resumo</button>
       <button class="btn btn-ghost btn-sm" onclick="openQrModal()">Código do site</button>
       <button class="btn btn-ghost btn-sm" id="btn-trocar-visao" style="display:none" onclick="encTrocarVisao()" title="Voltar para a escolha Recebimento / Distribuição">⇄ Trocar setor</button>
       <button class="btn btn-ghost btn-sm" onclick="logout()">Sair</button>
@@ -2017,6 +2017,7 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
           <button class="btn btn-ghost btn-sm" onclick="crossSelTodas(true)">Selecionar todas</button>
           <button class="btn btn-ghost btn-sm" onclick="crossSelTodas(false)">Limpar seleção</button>
           <button class="btn btn-primary btn-sm" style="width:auto;" onclick="copiarRelatorioCross()" title="Copia o relatório inteiro (mesmas colunas da colagem) para colar no Excel ou de volta aqui">📋 Copiar relatório</button>
+          <button class="btn btn-ghost btn-sm" id="btn-cross-seg" onclick="crossSegMostrar()" title="Mostra ou esconde a janela flutuante de segmentação de cargas">🔎 Esconder segmentação</button>
           <button class="btn btn-ghost btn-sm btn-baixar-relprod" id="btn-baixar-relprod" onclick="baixarImagemRelProd()" title="Baixa uma imagem (PNG) do PAINEL CARGAS MONTADAS e, logo abaixo, da PRODUTIVIDADE DIA — AGRUPAMENTO">📥 Baixar imagem (Painel + Produtividade)</button></div>
       </div>
       <div class="cross-bar no-print" data-ro-ok id="cross-regra-pedido">
@@ -2025,7 +2026,7 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
         </label>
         <span class="hint" id="cross-limite-txt" style="margin:0; flex:1 1 260px;"></span>
       </div>
-      <div class="cross-seg no-print" id="cross-seg" data-ro-ok style="display:none;"></div>
+      <div class="cross-seg no-print" id="cross-seg" data-ro-ok role="dialog" aria-label="Segmentação de cargas" style="display:none;"></div>
       <div class="table-scroll">
         <table class="rel-tabela">
           <thead>
@@ -6168,7 +6169,7 @@ function computeRelatorioCross(){
   if(marcadas.size === 0) return [];
   return crossRowsFiltradas()
     .filter(r => marcadas.has(r.carga) && ehCrossDocking(r) && String(r.status||'').toUpperCase().includes('MONTAD'))
-    .sort((a,b) => cmpNat(a.destino, b.destino) || cmpNat(a.descricao, b.descricao) || cmpNat(a.carga, b.carga));
+    .sort((a,b) => cmpNat(lojaImpressa(a.destino), lojaImpressa(b.destino)) || cmpNat(a.destino, b.destino) || cmpNat(a.descricao, b.descricao) || cmpNat(a.carga, b.carga));
 }
 
 /* O Firestore recusa documentos acima de 1MB — as linhas do Cross são quebradas em pedaços menores */
@@ -6341,12 +6342,13 @@ function turnoDistCelula(carga){
 }
 /* ---- Painel Cargas Montadas: Observação por carga + segmentação de dados ---- */
 function crossObsChave(c){ return String(c == null ? '' : c).replace(/[^0-9A-Za-z_-]/g, ''); }
+function crossObsGet(k){ const o = crossObs[crossObsChave(k)]; return (o && typeof o === 'object') ? { t: String(o.t || ''), p: String(o.p || '') } : { t: String(o || ''), p: '' }; }
 function crossSetObs(carga, valor){
   if(!currentUser || !PERFIS_DISTRIBUICAO.includes(currentUser.role)) return;
   const k = crossObsChave(carga); if(!k) return;
   const v = String(valor == null ? '' : valor).replace(/\s+/g, ' ').trim().slice(0, 200);
-  if((crossObs[k] || '') === v) return;
-  if(v) crossObs[k] = v; else delete crossObs[k];
+  if(crossObsGet(k).t === v) return;
+  if(v) crossObs[k] = { t: v, p: String(currentUser.nome || '').slice(0, 40) }; else delete crossObs[k];
   saveCross();
 }
 function crossPendFiltradas(){
@@ -6359,25 +6361,50 @@ function crossSegToggle(c){
 }
 function crossSegLimpar(){ crossSeg.clear(); crossSegBusca = ''; const i = document.getElementById('cross-seg-busca'); if(i) i.value = ''; renderCrossPendencias(); }
 function crossSegBuscar(v){ crossSegBusca = String(v || ''); renderCrossSegChips(computePendenciasCross()); }
+let crossSegAberta = (() => { try{ return localStorage.getItem('crossSegAberta') !== '0'; }catch(e){ return true; } })();
+let crossSegMin = false, crossSegPos = null;
+function crossSegMostrar(on){
+  crossSegAberta = (on === undefined) ? !crossSegAberta : !!on;
+  try{ localStorage.setItem('crossSegAberta', crossSegAberta ? '1' : '0'); }catch(e){}
+  renderCrossSegChips(computePendenciasCross());
+}
+function crossSegMinimizar(){ crossSegMin = !crossSegMin; renderCrossSegChips(computePendenciasCross()); }
 function renderCrossSegChips(todas){
   const el = document.getElementById('cross-seg');
+  const btn = document.getElementById('btn-cross-seg');
+  if(btn){ btn.classList.toggle('on', crossSegAberta); btn.textContent = crossSegAberta ? '🔎 Esconder segmentação' : '🔎 Mostrar segmentação'; }
   if(!el) return;
-  if(!todas.length){ el.style.display = 'none'; el.removeAttribute('data-ok'); el.innerHTML = ''; return; }
-  el.style.display = 'block';
+  el.style.display = crossSegAberta ? 'flex' : 'none';
+  el.classList.toggle('min', crossSegMin);
+  if(crossSegPos){ el.style.left = crossSegPos.x + 'px'; el.style.top = crossSegPos.y + 'px'; el.style.right = 'auto'; }
   if(!el.getAttribute('data-ok')){
     el.setAttribute('data-ok', '1');
-    el.innerHTML = `<div class="cs-top"><b>🔎 SEGMENTAÇÃO DE DADOS · CARGAS</b>
-      <input id="cross-seg-busca" type="search" placeholder="Buscar carga ou fornecedor…" autocomplete="off" oninput="crossSegBuscar(this.value)">
-      <span class="cs-n" id="cross-seg-n"></span>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="crossSegLimpar()" title="Mostra todas as cargas de novo">✕ Limpar segmentação</button></div>
-      <div class="cs-chips" id="cross-seg-chips"></div>`;
+    el.innerHTML = `<div class="cs-h" id="cross-seg-h"><div>🔎 SEGMENTAÇÃO · CARGAS<br><small id="cross-seg-n"></small></div>
+        <div class="bt"><button type="button" onclick="crossSegMinimizar()" title="Minimizar">—</button><button type="button" onclick="crossSegMostrar(false)" title="Esconder (volte pelo botão da barra)">✕</button></div></div>
+      <div class="cs-b">
+        <input id="cross-seg-busca" type="search" placeholder="Buscar carga ou fornecedor…" autocomplete="off" oninput="crossSegBuscar(this.value)">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="crossSegLimpar()" title="Mostra todas as cargas de novo">✕ Limpar segmentação</button>
+        <div class="cs-chips" id="cross-seg-chips"></div>
+      </div>`;
+    const h = document.getElementById('cross-seg-h');
+    h.addEventListener('pointerdown', e => {
+      if(e.target.closest('button')) return;
+      const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+      try{ h.setPointerCapture(e.pointerId); }catch(_){}
+      const mv = ev => {
+        const x = Math.max(0, Math.min(innerWidth - 80, ev.clientX - dx)), y = Math.max(0, Math.min(innerHeight - 40, ev.clientY - dy));
+        el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = 'auto'; crossSegPos = { x, y };
+      };
+      const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); };
+      h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
+    });
   }
   const q = crossSegBusca.trim().toLowerCase();
   const lista = todas.filter(p => !q || (String(p.carga) + ' ' + String(p.fornecedor || '')).toLowerCase().includes(q));
   const box = document.getElementById('cross-seg-chips');
   box.innerHTML = lista.length ? lista.map(p => `<button type="button" class="cs-chip${crossSeg.has(String(p.carga)) ? ' on' : ''}" data-c="${escapeHtml(String(p.carga))}" onclick="crossSegToggle(this.dataset.c)" title="${escapeHtml(String(p.fornecedor || ''))}"><b>${escapeHtml(String(p.carga))}</b><small>${escapeHtml(String(p.fornecedor || ''))}</small></button>`).join('') : '<span class="cs-vazio">Nenhuma carga encontrada.</span>';
   const n = document.getElementById('cross-seg-n');
-  if(n) n.textContent = crossSeg.size ? crossSeg.size + ' de ' + todas.length + ' carga(s) segmentada(s)' : 'Todas as ' + todas.length + ' cargas';
+  if(n) n.textContent = crossSeg.size ? crossSeg.size + ' de ' + todas.length + ' segmentada(s)' : 'Todas as ' + todas.length + ' cargas';
 }
 function renderCrossPendencias(){
   const canMark = PERFIS_DISTRIBUICAO.includes(currentUser.role);
@@ -6427,8 +6454,8 @@ function renderCrossPendencias(){
       <td><b>${p.pct.toFixed(0)}%</b></td>
       <td>${turnoDistCelula(p.carga)}</td>
       <td class="pr-obs-td" onclick="event.stopPropagation()">${canMark
-        ? `<input type="text" class="pr-obs" data-k="${crossObsChave(p.carga)}" maxlength="200" value="${escapeHtml(crossObs[crossObsChave(p.carga)] || '')}" placeholder="Observação…" onchange="crossSetObs(this.getAttribute('data-k'), this.value)" onkeydown="if(event.key==='Enter') this.blur()">`
-        : `<span class="pr-obs-txt">${escapeHtml(crossObs[crossObsChave(p.carga)] || '—')}</span>`}</td>
+        ? `<input type="text" class="pr-obs" data-k="${crossObsChave(p.carga)}" maxlength="200" value="${escapeHtml(crossObsGet(p.carga).t)}" placeholder="Observação…" onchange="crossSetObs(this.getAttribute('data-k'), this.value)" onkeydown="if(event.key==='Enter') this.blur()">`
+        : `<span class="pr-obs-txt">${escapeHtml(crossObsGet(p.carga).t || '—')}</span>`}${crossObsGet(p.carga).t && crossObsGet(p.carga).p ? `<div class="pr-obs-by">${escapeHtml(crossObsGet(p.carga).p)}</div>` : ''}</td>
       <td style="text-align:center;"><span class="pend-chk${marcada ? ' on' : ''}">${marcada ? '✓ Selecionada' : (canMark ? 'Selecionar' : '—')}</span></td>
     `;
     tbody.appendChild(tr);
@@ -11904,12 +11931,17 @@ body:not(.tv-mode) #tbody-piso .piso-col-etq > .piso-col-grid{ grid-template-col
 .rel-tabela .pr-obs{ width:100%; min-width:170px; padding:6px 8px; background:var(--input-bg); color:var(--text); border:1px solid var(--line); border-radius:6px; font-size:.82rem; }
 .rel-tabela .pr-obs:focus{ outline:2px solid var(--band-strong); border-color:var(--band-strong); }
 .rel-tabela .pr-obs-txt{ font-size:.82rem; color:var(--text-dim); }
-.cross-seg{ margin:0 0 10px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
-.cross-seg .cs-top{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; }
-.cross-seg .cs-top b{ font-family:'Oswald',sans-serif; letter-spacing:.06em; color:var(--band); font-size:.9rem; }
-.cross-seg .cs-top input{ flex:1 1 200px; max-width:300px; padding:6px 10px; background:var(--input-bg); color:var(--text); border:1px solid var(--line); border-radius:6px; font-size:.82rem; }
-.cross-seg .cs-n{ font-size:.75rem; color:var(--text-dim); margin-left:auto; }
-.cross-seg .cs-chips{ display:flex; flex-wrap:wrap; gap:6px; max-height:132px; overflow:auto; padding:2px; }
+#cross-seg{ position:fixed; right:24px; top:96px; width:340px; max-width:94vw; max-height:calc(100vh - 140px); flex-direction:column; background:var(--panel); border:1px solid var(--band); border-radius:6px; box-shadow:0 14px 40px rgba(0,0,0,.65); z-index:90; overflow:hidden; }
+#cross-seg .cs-h{ background:var(--band); color:var(--band-text); padding:8px 10px; display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:move; user-select:none; touch-action:none; font-family:'Oswald',sans-serif; font-weight:700; font-size:.85rem; letter-spacing:.04em; }
+#cross-seg .cs-h small{ font-family:'Inter',sans-serif; font-weight:600; font-size:.68rem; opacity:.8; letter-spacing:0; }
+#cross-seg .cs-h .bt{ display:flex; gap:2px; flex:none; }
+#cross-seg .cs-h button{ background:transparent; border:none; color:var(--band-text); font-size:1rem; cursor:pointer; padding:0 7px; font-weight:700; line-height:1.2; }
+#cross-seg .cs-b{ padding:10px; display:flex; flex-direction:column; gap:8px; overflow:auto; min-height:0; }
+#cross-seg.min .cs-b{ display:none; }
+#cross-seg .cs-b input{ padding:7px 10px; background:var(--input-bg); color:var(--text); border:1px solid var(--line); border-radius:6px; font-size:.82rem; }
+#btn-cross-seg.on{ border-color:var(--band-strong); color:var(--band); }
+.rel-tabela .pr-obs-by{ margin-top:2px; font-size:.64rem; letter-spacing:.03em; opacity:.45; font-style:italic; }
+.cross-seg .cs-chips{ display:flex; flex-wrap:wrap; gap:6px; max-height:46vh; overflow:auto; padding:2px; }
 .cross-seg .cs-chip{ display:inline-flex; flex-direction:column; align-items:flex-start; gap:0; padding:5px 11px; border:1px solid var(--line); border-radius:6px; background:var(--input-bg); color:var(--text); cursor:pointer; text-align:left; line-height:1.15; }
 .cross-seg .cs-chip b{ font-family:'Oswald',sans-serif; letter-spacing:.04em; font-size:.92rem; }
 .cross-seg .cs-chip small{ font-size:.62rem; color:var(--text-dim); max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -11921,13 +11953,27 @@ body.role-operador .btn-resumo-dl, body.role-gerente .btn-resumo-dl, body.tv-mod
 </style>
 <script id="resumo-dl-js">
 /* ===== RESUMO: baixa UMA imagem com Cargas no Piso + Resumo da Distribuição + Painel Cargas Montadas + Produtividade Dia — Agrupamento ===== */
+/* menu do botão Resumo: baixar a foto ou imprimir */
+function resumoMenu(ev){
+  const velho = document.getElementById('resumo-menu');
+  if(velho){ velho.remove(); return; }
+  const b = (ev && ev.currentTarget) || document.getElementById('btn-baixar-resumo');
+  const r = b.getBoundingClientRect();
+  const m = document.createElement('div');
+  m.id = 'resumo-menu'; m.className = 'no-print';
+  m.style.cssText = 'position:fixed; z-index:200; top:' + Math.round(r.bottom + 4) + 'px; left:' + Math.max(8, Math.min(innerWidth - 190, Math.round(r.left))) + 'px; width:180px; background:var(--panel); border:1px solid var(--band); border-radius:6px; box-shadow:0 10px 30px rgba(0,0,0,.6); display:flex; flex-direction:column; overflow:hidden;';
+  m.innerHTML = '<button type="button" class="btn btn-ghost btn-sm" style="border:0; border-radius:0; text-align:left;" data-m="baixar">📥 Baixar foto</button><button type="button" class="btn btn-ghost btn-sm" style="border:0; border-radius:0; text-align:left; border-top:1px solid var(--line);" data-m="imprimir">🖨 Imprimir</button>';
+  m.addEventListener('click', e => { const x = e.target.closest('button'); if(!x) return; m.remove(); baixarResumo(x.getAttribute('data-m')); });
+  document.body.appendChild(m);
+  setTimeout(() => document.addEventListener('click', function f(e){ if(!m.contains(e.target)){ m.remove(); } document.removeEventListener('click', f); }), 0);
+}
 let _resumoOcupado = false;
-async function baixarResumo(){
+async function baixarResumo(modo){
   if(_resumoOcupado) return;
   if(!currentUser || ['operador','gerente','tv'].includes(currentUser.role)){ showToast('Opção indisponível para este perfil.', true); return; }
   _resumoOcupado = true;
   showToast('📷 Gerando o Resumo…', false);
-  const LARGURA = 1500;
+  const LARGURA = 1100;   // largura de cada "página" (duas lado a lado na folha)
   const host = document.createElement('div');
   host.id = 'resumo-host';
   host.style.cssText = 'position:absolute; left:-20000px; top:0; width:' + LARGURA + 'px; pointer-events:none;';
@@ -11965,9 +12011,14 @@ async function baixarResumo(){
           }
         }));
       }
-      const gap = Math.round(16 * escala), topo = Math.round(54 * escala);
-      const w = Math.max(...canvases.map(c => c.width));
-      const h = topo + canvases.reduce((t, c) => t + c.height, 0) + gap * (canvases.length - 1);
+      /* 2 páginas lado a lado numa folha: ESQUERDA = Cargas no Piso + Distribuição · DIREITA = Painel Cargas Montadas + Produtividade */
+      const gap = Math.round(16 * escala), topo = Math.round(54 * escala), meio = Math.round(30 * escala);
+      const cv = canvases;
+      const pagA = cv.slice(0, 2), pagB = cv.slice(2);
+      const larg = pg => pg.length ? Math.max(...pg.map(c => c.width)) : 0;
+      const alt = pg => pg.reduce((t, c) => t + c.height, 0) + gap * Math.max(0, pg.length - 1);
+      const wA = larg(pagA), wB = larg(pagB);
+      const w = wA + meio + wB, h = topo + Math.max(alt(pagA), alt(pagB));
       const out = document.createElement('canvas'); out.width = w; out.height = h;
       const ctx = out.getContext('2d');
       ctx.fillStyle = corFundo; ctx.fillRect(0, 0, w, h);
@@ -11975,17 +12026,35 @@ async function baixarResumo(){
       const agora = new Date();
       ctx.fillText('RESUMO — ' + fmtDia(diaOperacional()) + ' · gerado às ' + agora.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' }), Math.round(14 * escala), Math.round(topo / 2));
       let y = topo;
-      canvases.forEach(c => { ctx.drawImage(c, 0, y); y += c.height + gap; });
+      pagA.forEach(c => { ctx.drawImage(c, 0, y); y += c.height + gap; });
+      y = topo;
+      pagB.forEach(c => { ctx.drawImage(c, wA + meio, y); y += c.height + gap; });
+      ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(wA + Math.round(meio / 2) - 1, topo, 2, h - topo);   // divisória entre as duas páginas
       return await new Promise((ok, erro) => out.toBlob(b => b ? ok(b) : erro(new Error('imagem vazia')), 'image/png'));
     };
     let blob;
     try{ blob = await gerar(2); } catch(e1){ blob = await gerar(1); }
-    const a = document.createElement('a');
     const url = URL.createObjectURL(blob);
-    a.href = url; a.download = 'resumo-' + diaOperacional() + '.png';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 8000);
-    showToast('✅ Resumo baixado: ' + a.download, false);
+    if(modo === 'imprimir'){
+      const fr = document.createElement('iframe');
+      fr.style.cssText = 'position:fixed; right:0; bottom:0; width:0; height:0; border:0;';
+      document.body.appendChild(fr);
+      const d = fr.contentWindow.document;
+      d.open();
+      d.write('<!doctype html><html><head><meta charset="utf-8"><title>Resumo</title><style>@page{ size:A4 landscape; margin:8mm; } html,body{ margin:0; background:#fff; } img{ display:block; width:281mm; height:194mm; object-fit:contain; object-position:top left; }</style></head><body><img id="im" src="' + url + '"></body></html>');
+      d.close();
+      const imp = () => { try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){ showToast('⚠️ Não consegui abrir a impressão. Use "Baixar foto".', true); } };
+      const im = d.getElementById('im');
+      if(im.complete) setTimeout(imp, 150); else im.onload = () => setTimeout(imp, 150);
+      setTimeout(() => { try{ fr.remove(); }catch(e){} URL.revokeObjectURL(url); }, 120000);
+      showToast('🖨 Resumo enviado para impressão.', false);
+    } else {
+      const a = document.createElement('a');
+      a.href = url; a.download = 'resumo-' + diaOperacional() + '.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 8000);
+      showToast('✅ Resumo baixado: ' + a.download, false);
+    }
   } catch(err){
     showToast('⚠️ Não consegui gerar o Resumo (confira a internet e tente de novo).', true);
   } finally {

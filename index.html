@@ -1614,6 +1614,7 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
       <button class="btn btn-ghost btn-sm so-admin" onclick="openAbasModal()" title="Renomear as guias (só Administrador)">✎ Guias</button>
       <button class="btn btn-ghost btn-sm so-admin" onclick="opPreviewToggle()" title="Ver como o Operador enxerga no celular">📱 Ver como Operador</button>
       <span class="tag" id="sync-status">Nuvem: conectando…</span>
+      <button class="btn btn-ghost btn-sm btn-baixar-relprod btn-resumo-dl" id="btn-baixar-resumo" onclick="baixarResumo()" title="Baixa uma imagem (PNG) com as Cargas no Piso, o Resumo da Distribuição, o Painel Cargas Montadas e a Produtividade Dia — Agrupamento">⬇ Resumo</button>
       <button class="btn btn-ghost btn-sm" onclick="openQrModal()">Código do site</button>
       <button class="btn btn-ghost btn-sm" id="btn-trocar-visao" style="display:none" onclick="encTrocarVisao()" title="Voltar para a escolha Recebimento / Distribuição">⇄ Trocar setor</button>
       <button class="btn btn-ghost btn-sm" onclick="logout()">Sair</button>
@@ -2024,11 +2025,12 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
         </label>
         <span class="hint" id="cross-limite-txt" style="margin:0; flex:1 1 260px;"></span>
       </div>
+      <div class="cross-seg no-print" id="cross-seg" data-ro-ok style="display:none;"></div>
       <div class="table-scroll">
         <table class="rel-tabela">
           <thead>
             <tr>
-              <th>Carga</th><th>Fornecedor</th><th>Recebimento</th><th>Aging</th><th>Vol. Montado</th><th>Vol. Agrupado</th><th>% Agrupado</th><th title="Turno em que a carga foi distribuída (Distribuição de hoje ou Fechamento de dias anteriores)">Turno distribuído</th><th style="text-align:center;">Imprimir? <span style="font-weight:400; text-transform:none;">(clique na linha)</span></th>
+              <th>Carga</th><th>Fornecedor</th><th>Recebimento</th><th>Aging</th><th>Vol. Montado</th><th>Vol. Agrupado</th><th>% Agrupado</th><th title="Turno e data em que a carga foi distribuída (Distribuição de hoje ou Fechamento de dias anteriores)">Turno distribuído</th><th title="Anotação livre da carga (salva e compartilhada com todos)">Observação</th><th style="text-align:center;">Imprimir? <span style="font-weight:400; text-transform:none;">(clique na linha)</span></th>
             </tr>
           </thead>
           <tbody id="tbody-cross-pend"></tbody>
@@ -2752,7 +2754,6 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
   <button type="button" class="uf-pill" onclick="toggleUsersFloat()" title="Quem está online agora"><span class="uf-dot off" id="uf-dot"></span><span><b id="uf-count">0</b> online</span></button>
   <button type="button" class="uf-pill uf-pill-cad" id="uf-pill-cad" onclick="cadAbrir()" title="Cadastrar usuário, turno e função para liberar o acesso ao portal">Cadastro</button>
   <button type="button" class="uf-pill uf-pill-cad" onclick="auxAbrir()" title="Ferramentas do Administrador: auditoria e distribuir por nº da carga">Auxiliar</button>
-  <button type="button" class="uf-pill uf-pill-cad" onclick="tvMiniAbrir()" title="Ver ao vivo o que passa na TVSECOS (com som opcional)">📺 TV ao vivo</button>
 </div>
 
 <!-- área usada só na impressão de "Cargas no Piso" -->
@@ -3057,6 +3058,9 @@ function switchDistTab(nome){
 
 let crossRawData = [];
 let crossMarcadas = {};
+let crossObs = {};            // observação por carga (painel Cargas Montadas) — salva na nuvem junto do relatório
+let crossSeg = new Set();     // segmentação de dados: cargas escolhidas no filtro (vazio = todas)
+let crossSegBusca = '';
 let rankPend = {}, rankItens = {}, rankDia = '';   // Produtividade Dia (agrupamento): impressões aguardando a carga sumir e créditos do dia
 let crossAtual = null;   // { ts, por, perfil } — última atualização (colagem) do relatório
 /* Programação Expedição: lojas marcadas para expedir hoje (sincronizado na nuvem) + filtro local do painel */
@@ -3661,7 +3665,15 @@ function tvAudioDestravar(){   // o navegador só libera o som depois de um cliq
     if(!tvAudioCtx) tvAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if(tvAudioCtx.state === 'suspended') tvAudioCtx.resume();
   }catch(e){}
+  try{   // "prepara" a voz com um texto mudo no 1º toque/tecla, senão o navegador pode bloquear a fala automática
+    if(!tvVozPronta && 'speechSynthesis' in window){
+      tvVozPronta = true;
+      const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'pt-BR';
+      speechSynthesis.speak(u);
+    }
+  }catch(e){}
 }
+let tvVozPronta = false;
 function tvSomImpressa(depois){
   let chamou = false;
   const seguir = () => { if(chamou) return; chamou = true; try{ if(depois) depois(); }catch(e){} };
@@ -3692,6 +3704,7 @@ function tvVozPt(){
 function tvFalar(frases, opcoes){
   try{
     if(!('speechSynthesis' in window) || !frases || !frases.length) return;
+    try{ speechSynthesis.resume(); }catch(e){}
     frases.forEach(txt => {
       const u = new SpeechSynthesisUtterance(txt);
       const v = tvVozPt(); if(v){ u.voice = v; u.lang = v.lang; } else u.lang = 'pt-BR';
@@ -3704,7 +3717,7 @@ function tvFalar(frases, opcoes){
 function tvFrasesImpressa(cargas){
   const vistos = new Set(), nomes = [];
   cargas.forEach(c => {
-    const n = String((c && c.fornecedor) || '').replace(/[_*\\/|]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const n = tvNomeFalado((c && c.fornecedor) || '');
     const k = n.toLowerCase();
     if(!n || vistos.has(k)) return;
     vistos.add(k); nomes.push(n);
@@ -5546,7 +5559,8 @@ function parsePisoRow(raw){
   return { produtivo, doca, carga, fornecedor, liberacao, d1, volume, sku, departamento, status, obs };
 }
 
-function statusImpressa(st){ return st === 'PENDENTE DE ETIQUETAGEM' || st === 'EM PROCESSO DE ETIQUETAGEM'; }
+/* aviso de voz/tela na TV: toda carga nova no piso, EXCETO as com status "AGUARDANDO..." (aguardando impressão/distribuição) */
+function statusImpressa(st){ return !/^\s*AGUARDANDO/i.test(String(st || '')); }
 function importPisoFromPaste(){
   if(!podeImportar()) return;
   const raw = document.getElementById('import-textarea').value.replace(/^[\r\n]+/, '').replace(/\s+$/, '');   // mantém TAB inicial (produtivo vazio) da 1ª linha
@@ -5586,7 +5600,7 @@ function importPisoFromPaste(){
   const antigas = {};
   pisoData.forEach(r => { antigas[String(r.carga).trim()] = r; });
   // cargas NOVAS (não estavam no piso nem na distribuição) já com status PENDENTE DE ETIQUETAGEM = "IMPRESSA!" (aviso na TV, só na 1ª colagem)
-  // só avisa com PENDENTE DE ETIQUETAGEM ou EM PROCESSO DE ETIQUETAGEM; carga em AGUARDANDO IMPRESSÃO não avisa — avisa quando o status mudar para um desses dois
+  // avisa toda carga nova com qualquer status, menos AGUARDANDO (impressão/distribuição); quando o status mudar de AGUARDANDO para outro, avisa
   const novasImpressas = liberadas.filter(r => statusImpressa(r.status) && !(antigas[String(r.carga).trim()] && statusImpressa(antigas[String(r.carga).trim()].status)) && !cargaJaDistribuida(r.carga));
   liberadas.forEach(r => {
     const velha = antigas[String(r.carga).trim()];
@@ -6273,7 +6287,7 @@ function rankRender(){
 }
 function crossSelTodas(on){
   if(!currentUser || !PERFIS_DISTRIBUICAO.includes(currentUser.role)) return;
-  computePendenciasCross().forEach(p => { if(on) crossMarcadas[p.carga] = true; else delete crossMarcadas[p.carga]; });
+  crossPendFiltradas().forEach(p => { if(on) crossMarcadas[p.carga] = true; else delete crossMarcadas[p.carga]; });
   saveCross();
   renderCrossAll();
 }
@@ -6323,9 +6337,47 @@ function turnoDistCarga(carga){
 function turnoDistCelula(carga){
   const r = turnoDistCarga(carga);
   if(!r) return '<span class="tn-chip tn-none" title="Carga ainda não distribuída (nem em Distribuição, nem em Fechamentos)">—</span>';
-  const hoje = r.dia === diaOperacional();
-  const dm = fmtDia(r.dia).slice(0, 5);
-  return `<span class="tn-chip ${relClasseTurno(r)}" title="Distribuída no ${escapeHtml(r.turno)} · ${escapeHtml(fmtDia(r.dia))}">${escapeHtml(r.turno)}</span>${hoje ? '' : ` <span style="color:var(--text-dim); font-size:.72rem;">${escapeHtml(dm)}</span>`}`;
+  return `<span class="tn-chip ${relClasseTurno(r)}" title="Distribuída no ${escapeHtml(r.turno)} · ${escapeHtml(fmtDia(r.dia))}">${escapeHtml(r.turno)}</span><div class="td-data">${escapeHtml(fmtDia(r.dia))}</div>`;
+}
+/* ---- Painel Cargas Montadas: Observação por carga + segmentação de dados ---- */
+function crossObsChave(c){ return String(c == null ? '' : c).replace(/[^0-9A-Za-z_-]/g, ''); }
+function crossSetObs(carga, valor){
+  if(!currentUser || !PERFIS_DISTRIBUICAO.includes(currentUser.role)) return;
+  const k = crossObsChave(carga); if(!k) return;
+  const v = String(valor == null ? '' : valor).replace(/\s+/g, ' ').trim().slice(0, 200);
+  if((crossObs[k] || '') === v) return;
+  if(v) crossObs[k] = v; else delete crossObs[k];
+  saveCross();
+}
+function crossPendFiltradas(){
+  const todas = computePendenciasCross();
+  return crossSeg.size ? todas.filter(p => crossSeg.has(String(p.carga))) : todas;
+}
+function crossSegToggle(c){
+  c = String(c); if(crossSeg.has(c)) crossSeg.delete(c); else crossSeg.add(c);
+  renderCrossPendencias();
+}
+function crossSegLimpar(){ crossSeg.clear(); crossSegBusca = ''; const i = document.getElementById('cross-seg-busca'); if(i) i.value = ''; renderCrossPendencias(); }
+function crossSegBuscar(v){ crossSegBusca = String(v || ''); renderCrossSegChips(computePendenciasCross()); }
+function renderCrossSegChips(todas){
+  const el = document.getElementById('cross-seg');
+  if(!el) return;
+  if(!todas.length){ el.style.display = 'none'; el.removeAttribute('data-ok'); el.innerHTML = ''; return; }
+  el.style.display = 'block';
+  if(!el.getAttribute('data-ok')){
+    el.setAttribute('data-ok', '1');
+    el.innerHTML = `<div class="cs-top"><b>🔎 SEGMENTAÇÃO DE DADOS · CARGAS</b>
+      <input id="cross-seg-busca" type="search" placeholder="Buscar carga ou fornecedor…" autocomplete="off" oninput="crossSegBuscar(this.value)">
+      <span class="cs-n" id="cross-seg-n"></span>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="crossSegLimpar()" title="Mostra todas as cargas de novo">✕ Limpar segmentação</button></div>
+      <div class="cs-chips" id="cross-seg-chips"></div>`;
+  }
+  const q = crossSegBusca.trim().toLowerCase();
+  const lista = todas.filter(p => !q || (String(p.carga) + ' ' + String(p.fornecedor || '')).toLowerCase().includes(q));
+  const box = document.getElementById('cross-seg-chips');
+  box.innerHTML = lista.length ? lista.map(p => `<button type="button" class="cs-chip${crossSeg.has(String(p.carga)) ? ' on' : ''}" data-c="${escapeHtml(String(p.carga))}" onclick="crossSegToggle(this.dataset.c)" title="${escapeHtml(String(p.fornecedor || ''))}"><b>${escapeHtml(String(p.carga))}</b><small>${escapeHtml(String(p.fornecedor || ''))}</small></button>`).join('') : '<span class="cs-vazio">Nenhuma carga encontrada.</span>';
+  const n = document.getElementById('cross-seg-n');
+  if(n) n.textContent = crossSeg.size ? crossSeg.size + ' de ' + todas.length + ' carga(s) segmentada(s)' : 'Todas as ' + todas.length + ' cargas';
 }
 function renderCrossPendencias(){
   const canMark = PERFIS_DISTRIBUICAO.includes(currentUser.role);
@@ -6339,14 +6391,20 @@ function renderCrossPendencias(){
     : 'Cargas com % de agrupamento acima de 1% · Pedido: Cross-Docking · ordem: aging (maior → menor)';
 
   const tbody = document.getElementById('tbody-cross-pend');
+  /* se alguém estiver digitando uma observação, mantém o foco e o texto quando a tela se redesenha */
+  const ae = document.activeElement; let manter = null;
+  if(ae && ae.classList && ae.classList.contains('pr-obs') && tbody.contains(ae)) manter = { k: ae.getAttribute('data-k'), v: ae.value, s: ae.selectionStart };
   tbody.innerHTML = '';
-  const pendencias = computePendenciasCross();
+  const todasPend = computePendenciasCross();
+  Array.from(crossSeg).forEach(c => { if(!todasPend.some(p => String(p.carga) === c)) crossSeg.delete(c); });   // carga que saiu do relatório sai da segmentação
+  renderCrossSegChips(todasPend);
+  const pendencias = crossSeg.size ? todasPend.filter(p => crossSeg.has(String(p.carga))) : todasPend;
 
   if(pendencias.length === 0){
     const msg = crossEstAtual()
       ? 'Nenhuma carga pendente para as lojas da estação ' + (Number(crossEstSel) + 1) + '.'
       : 'Nenhuma carga pendente no relatório Cross.';
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="9">${msg}</td></tr>`;
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="10">${msg}</td></tr>`;
   }
 
   pendencias.forEach(p => {
@@ -6368,10 +6426,14 @@ function renderCrossPendencias(){
       <td>${fmtInt(p.agrupado)}</td>
       <td><b>${p.pct.toFixed(0)}%</b></td>
       <td>${turnoDistCelula(p.carga)}</td>
+      <td class="pr-obs-td" onclick="event.stopPropagation()">${canMark
+        ? `<input type="text" class="pr-obs" data-k="${crossObsChave(p.carga)}" maxlength="200" value="${escapeHtml(crossObs[crossObsChave(p.carga)] || '')}" placeholder="Observação…" onchange="crossSetObs(this.getAttribute('data-k'), this.value)" onkeydown="if(event.key==='Enter') this.blur()">`
+        : `<span class="pr-obs-txt">${escapeHtml(crossObs[crossObsChave(p.carga)] || '—')}</span>`}</td>
       <td style="text-align:center;"><span class="pend-chk${marcada ? ' on' : ''}">${marcada ? '✓ Selecionada' : (canMark ? 'Selecionar' : '—')}</span></td>
     `;
     tbody.appendChild(tr);
   });
+  if(manter){ const n = tbody.querySelector('.pr-obs[data-k="' + manter.k + '"]'); if(n){ n.value = manter.v; n.focus(); try{ n.setSelectionRange(manter.s, manter.s); }catch(e){} } }
   { const n = pendencias.filter(p => crossMarcadas[p.carga]).length, e = document.getElementById('rel-sel-n'); if(e) e.textContent = n + (n === 1 ? ' selecionada' : ' selecionadas'); }
   relRenderAtualizacao();
 
@@ -6463,6 +6525,12 @@ function renderCrossAll(){
 }
 
 /* Impressão do relatório montado: página deitada (paisagem), frente e verso, agrupada por loja, tudo centralizado */
+/* impressão do relatório: loja com 3 dígitos (ex.: 234) vale só os 2 últimos (34) */
+function lojaImpressa(d){
+  const k = normLoja(d);
+  if(!k) return 'SEM DESTINO';
+  return /^\d{3}$/.test(k) ? k.slice(-2) : k;
+}
 function imprimirRelatorioCross(){
   if(!currentUser) return;
   const itens = computeRelatorioCross();
@@ -6472,7 +6540,7 @@ function imprimirRelatorioCross(){
   const contLoja = {}, qtdLoja = {};
   const porCarga = {}, ordemCarga = [];
   itens.forEach(r => {
-    const k = normLoja(r.destino) || 'SEM DESTINO';
+    const k = lojaImpressa(r.destino);
     contLoja[k] = (contLoja[k] || 0) + 1;
     qtdLoja[k] = (qtdLoja[k] || 0) + Number(r.qtd || 0);
     if(!porCarga[r.carga]){ porCarga[r.carga] = { forn: r.fornecedor || '', vol: 0 }; ordemCarga.push(r.carga); }
@@ -6484,14 +6552,14 @@ function imprimirRelatorioCross(){
   let corpo = '';
   let lojaAtual = null;
   itens.forEach(r => {
-    const k = normLoja(r.destino) || 'SEM DESTINO';
+    const k = lojaImpressa(r.destino);
     if(k !== lojaAtual){
       lojaAtual = k;
       corpo += `<tr class="cp-grp"><td colspan="10">${escapeHtml(k)} — ${contLoja[k]} item(ns) · Qtd ${fmtInt(qtdLoja[k])}</td></tr>`;
     }
     corpo += `<tr>
       <td>${escapeHtml(r.master)}</td>
-      <td>${escapeHtml(r.destino)}</td>
+      <td>${escapeHtml(lojaImpressa(r.destino) === 'SEM DESTINO' ? r.destino : lojaImpressa(r.destino))}</td>
       <td>${escapeHtml(r.cod)}</td>
       <td>${escapeHtml(r.descricao)}</td>
       <td>${escapeHtml(r.embalagem || r.embl || '')}</td>
@@ -9168,7 +9236,7 @@ function renderDistClockOnly(){
       await Promise.all(promessasApagar);
 
       crossNumChunksConhecido = chunks.length;
-      await setDoc(crossRef, { marcadas: crossMarcadas, numChunks: chunks.length, limiteCross: crossLimite,
+      await setDoc(crossRef, { marcadas: crossMarcadas, observacoes: crossObs, numChunks: chunks.length, limiteCross: crossLimite,
         atualizadoEm: crossAtual ? crossAtual.ts : null, atualizadoPor: crossAtual ? crossAtual.por : '', atualizadoPerfil: crossAtual ? crossAtual.perfil : '' });
     } catch(err){
       reportError('Erro ao salvar relatório Cross:', err);
@@ -9294,11 +9362,13 @@ function renderDistClockOnly(){
     if(snap.exists()){
       const d = snap.data();
       crossMarcadas = d.marcadas || {};
+      crossObs = d.observacoes || {};
       crossNumChunksConhecido = d.numChunks || 0;
       crossLimite = Number(d.limiteCross) > 0 ? Number(d.limiteCross) : 400000;
       crossAtual = Number(d.atualizadoEm) > 0 ? { ts: Number(d.atualizadoEm), por: d.atualizadoPor || '', perfil: d.atualizadoPerfil || '' } : null;
     } else {
       crossMarcadas = {};
+      crossObs = {};
       crossAtual = null;
       crossNumChunksConhecido = 0;
     }
@@ -11819,6 +11889,111 @@ body:not(.tv-mode) #tbody-piso .piso-col .pc.pc-rel .c-sku{ grid-column:4 / 5; }
   :is(body.role-admin, body.role-conferente):not(.tv-mode) #tbody-piso .piso-col .pc.pc-rel .c-carga{ grid-column:1 / -1; }
 }
 </style>
+<style id="piso-etq-linha-css">
+/* Cargas no Piso: "Entre outros" e "Em processo" continuam em colunas; as ETIQUETADAS ocupam a largura toda, uma carga ao lado da outra */
+@media (min-width:1000px){
+  body:not(.tv-mode) #tbody-piso:has(.piso-col-etq){ grid-template-columns:repeat(2, minmax(0,1fr)); }
+}
+body:not(.tv-mode) #tbody-piso .piso-col-etq{ grid-column:1 / -1; }
+body:not(.tv-mode) #tbody-piso .piso-col-etq > .piso-col-grid{ grid-template-columns:repeat(auto-fill, minmax(255px, 1fr)) !important; }
+</style>
+<style id="obs-seg-resumo-css">
+/* Painel Cargas Montadas: Observação, data do turno e segmentação de dados */
+.td-data{ font-size:.7rem; color:var(--text-dim); margin-top:2px; white-space:nowrap; }
+.rel-tabela .pr-obs-td{ min-width:190px; }
+.rel-tabela .pr-obs{ width:100%; min-width:170px; padding:6px 8px; background:var(--input-bg); color:var(--text); border:1px solid var(--line); border-radius:6px; font-size:.82rem; }
+.rel-tabela .pr-obs:focus{ outline:2px solid var(--band-strong); border-color:var(--band-strong); }
+.rel-tabela .pr-obs-txt{ font-size:.82rem; color:var(--text-dim); }
+.cross-seg{ margin:0 0 10px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+.cross-seg .cs-top{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; }
+.cross-seg .cs-top b{ font-family:'Oswald',sans-serif; letter-spacing:.06em; color:var(--band); font-size:.9rem; }
+.cross-seg .cs-top input{ flex:1 1 200px; max-width:300px; padding:6px 10px; background:var(--input-bg); color:var(--text); border:1px solid var(--line); border-radius:6px; font-size:.82rem; }
+.cross-seg .cs-n{ font-size:.75rem; color:var(--text-dim); margin-left:auto; }
+.cross-seg .cs-chips{ display:flex; flex-wrap:wrap; gap:6px; max-height:132px; overflow:auto; padding:2px; }
+.cross-seg .cs-chip{ display:inline-flex; flex-direction:column; align-items:flex-start; gap:0; padding:5px 11px; border:1px solid var(--line); border-radius:6px; background:var(--input-bg); color:var(--text); cursor:pointer; text-align:left; line-height:1.15; }
+.cross-seg .cs-chip b{ font-family:'Oswald',sans-serif; letter-spacing:.04em; font-size:.92rem; }
+.cross-seg .cs-chip small{ font-size:.62rem; color:var(--text-dim); max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cross-seg .cs-chip:hover{ border-color:var(--band-strong); }
+.cross-seg .cs-chip.on{ background:var(--band-strong); border-color:var(--band-strong); color:#000; }
+.cross-seg .cs-chip.on small{ color:#000; opacity:.8; }
+.cross-seg .cs-vazio{ font-size:.8rem; color:var(--text-dim); font-style:italic; }
+body.role-operador .btn-resumo-dl, body.role-gerente .btn-resumo-dl, body.tv-mode .btn-resumo-dl{ display:none !important; }
+</style>
+<script id="resumo-dl-js">
+/* ===== RESUMO: baixa UMA imagem com Cargas no Piso + Resumo da Distribuição + Painel Cargas Montadas + Produtividade Dia — Agrupamento ===== */
+let _resumoOcupado = false;
+async function baixarResumo(){
+  if(_resumoOcupado) return;
+  if(!currentUser || ['operador','gerente','tv'].includes(currentUser.role)){ showToast('Opção indisponível para este perfil.', true); return; }
+  _resumoOcupado = true;
+  showToast('📷 Gerando o Resumo…', false);
+  const LARGURA = 1500;
+  const host = document.createElement('div');
+  host.id = 'resumo-host';
+  host.style.cssText = 'position:absolute; left:-20000px; top:0; width:' + LARGURA + 'px; pointer-events:none;';
+  try{
+    await carregarScript(LIB_H2C);
+    try{ renderPiso(); renderDist(); renderCrossAll(); }catch(e){}   // garante que os 4 painéis estão atualizados, mesmo fora da guia aberta
+    const ids = ['panel-piso', 'panel-dist-resumo', 'panel-cross-pendencias', 'panel-rank'];
+    const clones = [];
+    ids.forEach(id => {
+      const el = document.getElementById(id); if(!el) return;
+      const c = el.cloneNode(true);
+      c.style.display = 'block'; c.style.width = LARGURA + 'px'; c.style.margin = '0 0 12px';
+      host.appendChild(c); clones.push({ id, c });
+    });
+    document.body.appendChild(host);
+    const fundo = getComputedStyle(document.body).backgroundColor;
+    const corFundo = (fundo && fundo !== 'rgba(0, 0, 0, 0)') ? fundo : '#0a0a0a';
+    const gerar = async (escalaMax) => {
+      const altTotal = clones.reduce((t, o) => t + Math.max(o.c.scrollHeight, 200), 0);
+      const escala = Math.max(0.6, Math.min(escalaMax, Math.sqrt(16000000 / (LARGURA * altTotal))));
+      const canvases = [];
+      for(const o of clones){
+        canvases.push(await html2canvas(o.c, {
+          backgroundColor: corFundo, scale: escala, useCORS: true, logging: false,
+          windowWidth: LARGURA, windowHeight: 1000, scrollX: 0, scrollY: 0,
+          ignoreElements: n => !!(n.classList && n.classList.contains('no-print')),
+          onclone: (doc) => {
+            const st = doc.createElement('style');
+            st.textContent = '.table-scroll{ overflow:visible !important; max-height:none !important; }'
+              + '#tbody-piso .piso-col > .piso-grp{ position:static !important; }'
+              + '#panel-piso::before{ background-attachment:scroll !important; }'
+              + '#panel-piso, #tbody-piso, .piso-kpis, .piso-chips{ overflow:visible !important; max-height:none !important; }'
+              + '#panel-piso .piso-chips{ flex-wrap:wrap !important; }';
+            doc.head.appendChild(st);
+          }
+        }));
+      }
+      const gap = Math.round(16 * escala), topo = Math.round(54 * escala);
+      const w = Math.max(...canvases.map(c => c.width));
+      const h = topo + canvases.reduce((t, c) => t + c.height, 0) + gap * (canvases.length - 1);
+      const out = document.createElement('canvas'); out.width = w; out.height = h;
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = corFundo; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#ff8a1f'; ctx.font = '700 ' + Math.round(30 * escala) + 'px Arial, Helvetica, sans-serif'; ctx.textBaseline = 'middle';
+      const agora = new Date();
+      ctx.fillText('RESUMO — ' + fmtDia(diaOperacional()) + ' · gerado às ' + agora.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' }), Math.round(14 * escala), Math.round(topo / 2));
+      let y = topo;
+      canvases.forEach(c => { ctx.drawImage(c, 0, y); y += c.height + gap; });
+      return await new Promise((ok, erro) => out.toBlob(b => b ? ok(b) : erro(new Error('imagem vazia')), 'image/png'));
+    };
+    let blob;
+    try{ blob = await gerar(2); } catch(e1){ blob = await gerar(1); }
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    a.href = url; a.download = 'resumo-' + diaOperacional() + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 8000);
+    showToast('✅ Resumo baixado: ' + a.download, false);
+  } catch(err){
+    showToast('⚠️ Não consegui gerar o Resumo (confira a internet e tente de novo).', true);
+  } finally {
+    try{ host.remove(); }catch(e){}
+    _resumoOcupado = false;
+  }
+}
+</script>
 <style id="tv-piso-lado-css">
 /* TV: as cargas correm lado a lado (em linhas), cada status com a sua faixa de título */
 body.tv-mode #tbody-piso{ display:grid !important; grid-template-columns:repeat(auto-fill, minmax(380px, 1fr)); gap:12px; align-items:stretch; }
@@ -12545,6 +12720,16 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
   .aux-campos{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
   .aux-campos label{ display:flex; flex-direction:column; gap:3px; font-size:.62rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--text-dim); }
   .aux-campos input, .aux-n input{ padding:10px; background:var(--input-bg); color:var(--text); border:1px solid var(--line); border-radius:8px; font-size:1.05rem; }
+  .aux-lista{ border:1px solid var(--line); border-radius:8px; background:var(--input-bg); margin-bottom:10px; max-height:210px; overflow:auto; }
+  .aux-lista .al-h{ position:sticky; top:0; background:var(--panel); padding:5px 10px; font-size:.62rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--text-dim); border-bottom:1px solid var(--line); }
+  .aux-lista .al-it{ display:grid; grid-template-columns:86px 1fr auto; gap:8px; align-items:center; width:100%; text-align:left; padding:7px 10px; border:0; border-bottom:1px solid var(--line); background:transparent; color:var(--text); cursor:pointer; font-size:.82rem; }
+  .aux-lista .al-it:hover{ background:var(--panel); }
+  .aux-lista .al-it.on{ background:var(--band-strong); color:#000; }
+  .aux-lista .al-it b{ font-family:'Oswald',sans-serif; letter-spacing:.04em; }
+  .aux-lista .al-it span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .aux-lista .al-it small{ opacity:.75; white-space:nowrap; }
+  .aux-lista .al-it mark{ background:#ffd23f; color:#000; border-radius:2px; padding:0 1px; }
+  .aux-lista .al-vazio{ padding:10px; font-size:.8rem; color:var(--text-dim); font-style:italic; }
   .aux-info{ padding:9px 12px; border-radius:8px; background:var(--input-bg); border:1px solid var(--line); font-size:.85rem; line-height:1.35; margin-bottom:10px; }
   .aux-info.err{ color:var(--danger); border-color:var(--danger); }
   .aux-card{ border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:10px; background:var(--panel); }
@@ -12577,6 +12762,7 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
         <label>Nº da carga<input id="aux-carga" inputmode="numeric" autocomplete="off" oninput="auxAtualizar()" onkeydown="if(event.key==='Enter') document.getElementById('aux-cod').focus()"></label>
         <label>Cód. do item<input id="aux-cod" inputmode="numeric" autocomplete="off" oninput="auxAtualizar()"></label>
       </div>
+      <div class="aux-lista" id="aux-lista" style="display:none;"></div>
       <div class="aux-info" id="aux-info">Informe a carga.</div>
       <div id="aux-opcoes" style="display:none;">
         <div class="aux-card">
@@ -12627,14 +12813,34 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
   }
   window.auxAbrir = function(){ if(!souAdmin()) return; $('aux-modal').classList.add('open'); auxAtualizar(); setTimeout(() => $('aux-carga').focus(), 60); };
   window.auxFechar = function(){ $('aux-modal').classList.remove('open'); };
+  /* lista dos itens da carga: ao digitar o cód. (ou parte dele) só ficam os itens que condizem */
+  function auxLista(a){
+    const el = $('aux-lista'); if(!el) return;
+    if(!a || !a.itens.length){ el.innerHTML = ''; el.style.display = 'none'; return; }
+    const q = nCarga($('aux-cod').value).toLowerCase();
+    let l = a.itens.slice();
+    if(q){
+      l = l.filter(it => String(it.cod).toLowerCase().includes(q) || (/[a-z]/i.test(q) && String(it.descricao || '').toLowerCase().includes(q)));
+      l = l.map((it, i) => ({ it, i })).sort((x, y) => ((String(y.it.cod).toLowerCase().startsWith(q) ? 1 : 0) - (String(x.it.cod).toLowerCase().startsWith(q) ? 1 : 0)) || (x.i - y.i)).map(o => o.it);
+    }
+    const MAX = 80, vis = l.slice(0, MAX);
+    const dest = c => { c = String(c); const i = q ? c.toLowerCase().indexOf(q) : -1; return i < 0 ? esc(c) : esc(c.slice(0, i)) + '<mark>' + esc(c.slice(i, i + q.length)) + '</mark>' + esc(c.slice(i + q.length)); };
+    el.style.display = 'block';
+    el.innerHTML = '<div class="al-h">Itens da carga ' + esc(a.carga) + ' · ' + (q ? l.length + ' de ' + a.itens.length : a.itens.length) + ' item(ns)</div>'
+      + (vis.length ? vis.map(it => '<button type="button" class="al-it' + (nCarga(it.cod) === nCarga($('aux-cod').value) ? ' on' : '') + '" data-cod="' + esc(it.cod) + '" onclick="auxEscolher(this.dataset.cod)"><b>' + dest(it.cod) + '</b><span>' + esc(it.descricao || '') + (it.emb ? ' · ' + esc(it.emb) : '') + '</span><small>qtd ' + it.total + '</small></button>').join('')
+        : '<div class="al-vazio">Nenhum item desta carga começa/contém “' + esc(q) + '”.</div>')
+      + (l.length > MAX ? '<div class="al-vazio">+ ' + (l.length - MAX) + ' itens — continue digitando para filtrar.</div>' : '');
+  }
+  window.auxEscolher = function(cod){ $('aux-cod').value = cod; auxAtualizar(); };
   window.auxAtualizar = function(){
     const a = achar(), info = $('aux-info'), ops = $('aux-opcoes');
     info.className = 'aux-info';
+    auxLista(a);
     if(!a){ info.textContent = 'Informe a carga.'; ops.style.display = 'none'; return; }
     if(!a.itens.length && !a.row){ info.className = 'aux-info err'; info.textContent = 'Carga ' + a.carga + ' não encontrada (nem na Base/relatório, nem em Cargas no Piso, nem na Distribuição).'; ops.style.display = 'none'; return; }
     const desc = a.row ? (a.row.fornecedor || a.row.descricao || '') : '';
     let t = '<b>Carga ' + esc(a.carga) + '</b>' + (desc ? ' · ' + esc(desc) : '') + ' · ' + a.itens.length + ' item(ns)';
-    if(a.cod){ t += a.doItem.length ? '<br>Item <b>' + esc(a.cod) + '</b>: ' + esc(a.doItem[0].descricao) + ' · qtd ' + a.doItem.reduce((s, it) => s + it.total, 0) : '<br><span style="color:var(--danger)">Item ' + esc(a.cod) + ' não existe nesta carga.</span>'; }
+    if(a.cod){ t += a.doItem.length ? '<br>Item <b>' + esc(a.cod) + '</b>: ' + esc(a.doItem[0].descricao) + ' · qtd ' + a.doItem.reduce((s, it) => s + it.total, 0) : (a.itens.some(it => nCarga(it.cod).includes(a.cod)) ? '<br>Escolha o item na lista acima.' : '<br><span style="color:var(--danger)">Item ' + esc(a.cod) + ' não existe nesta carga.</span>'); }
     info.innerHTML = t; ops.style.display = 'block';
     $('aux-btn-item').disabled = !a.doItem.length;
     const bd = $('aux-btn-dist'), di = $('aux-dist-info');

@@ -1679,7 +1679,7 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
         <div class="piso-print-grp no-print">
         <button class="piso-print-btn no-print" onclick="baixarFotoPiso()" title="Baixa uma foto (PNG) completa das Cargas no Piso, sempre no mesmo layout, independente do tamanho da tela">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-          Baixar foto
+          Resumo Atual
         </button>
         <button class="piso-print-btn no-print" onclick="imprimirCargasPisoRetrato()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg>
@@ -1727,10 +1727,9 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
           <input type="search" id="piso-busca" placeholder="Carga ou fornecedor" autocomplete="off" oninput="setPisoBusca(this.value)">
         </div>
         <div class="piso-actions" id="piso-actions" style="display:none;">
-          <button class="pbtn" id="btn-rel-piso" onclick="preencherPisoComRel()" title="Preenche o piso com as cargas 100% montadas do relatório (sem Status/Produtivo/Doca)">Preencher com Rel.</button>
-          <button class="pbtn" id="btn-colar-piso" onclick="openImportModal()">Colar da planilha</button>
-          <button class="pbtn" id="btn-foto-piso" onclick="openPhotoImportModal()">Preencher por foto</button>
-          <button class="pbtn pbtn-primary" id="btn-add-piso" onclick="addPisoRow()">+ Adicionar carga</button>
+          <button class="pbtn" id="btn-rel-piso" onclick="preencherPisoComRel()" title="Preenche o piso com as cargas 100% montadas do relatório (sem Status/Produtivo/Doca)">Preenchimento por Relatório</button>
+          <button class="pbtn" id="btn-colar-piso" onclick="openImportModal()">Cole as Cargas</button>
+          <button class="pbtn pbtn-primary" id="btn-add-piso" onclick="openAddModal()">+ Adicionar carga</button>
         </div>
       </div>
 
@@ -1758,6 +1757,7 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
         </div>
       </div>
       <span class="hint" style="display:block; padding:0 20px 14px;">Cargas marcadas aqui entram na Distribuição do turno ativo (aba selecionada abaixo).</span>
+      <div class="fila-busca no-print" data-ro-ok><input type="search" id="fila-busca" placeholder="Buscar carga (ex.: 3 últimos números) ou fornecedor" autocomplete="off" oninput="renderFila()"></div>
       <div class="fila-grid" id="fila-grid"></div>
     </section>
 
@@ -1793,9 +1793,6 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-ghost btn-sm no-print so-admin so-conf" onclick="openDistImportModal('T1')">⬇ Colar da planilha</button>
-          <button class="btn btn-ghost btn-sm no-print" onclick="copiarPrintPainel('panel-dist-T1','Distribuição T1')" title="Copia uma imagem desta distribuição para colar em qualquer lugar (Ctrl+V)">📷 Print</button>
-          <button class="btn btn-ghost btn-sm no-print" onclick="baixarFotoPainel('panel-dist-T1','distribuicao-T1')" title="Baixa uma foto (PNG) desta distribuição, igual às Cargas no Piso">⬇ Baixar</button>
-          <button class="btn btn-ghost btn-sm no-print" onclick="copiarDistribuicao('T1')">📋 Copiar para Excel</button>
         </div>
       </div>
       <div class="summary-cards">
@@ -1848,9 +1845,6 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-ghost btn-sm no-print so-admin so-conf" onclick="openDistImportModal('T2')">⬇ Colar da planilha</button>
-          <button class="btn btn-ghost btn-sm no-print" onclick="copiarPrintPainel('panel-dist-T2','Distribuição T2')" title="Copia uma imagem desta distribuição para colar em qualquer lugar (Ctrl+V)">📷 Print</button>
-          <button class="btn btn-ghost btn-sm no-print" onclick="baixarFotoPainel('panel-dist-T2','distribuicao-T2')" title="Baixa uma foto (PNG) desta distribuição, igual às Cargas no Piso">⬇ Baixar</button>
-          <button class="btn btn-ghost btn-sm no-print" onclick="copiarDistribuicao('T2')">📋 Copiar para Excel</button>
         </div>
       </div>
       <div class="summary-cards">
@@ -1903,9 +1897,6 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-ghost btn-sm no-print so-admin so-conf" onclick="openDistImportModal('T3')">⬇ Colar da planilha</button>
-          <button class="btn btn-ghost btn-sm no-print" onclick="copiarPrintPainel('panel-dist-T3','Distribuição T3')" title="Copia uma imagem desta distribuição para colar em qualquer lugar (Ctrl+V)">📷 Print</button>
-          <button class="btn btn-ghost btn-sm no-print" onclick="baixarFotoPainel('panel-dist-T3','distribuicao-T3')" title="Baixa uma foto (PNG) desta distribuição, igual às Cargas no Piso">⬇ Baixar</button>
-          <button class="btn btn-ghost btn-sm no-print" onclick="copiarDistribuicao('T3')">📋 Copiar para Excel</button>
         </div>
       </div>
       <div class="summary-cards">
@@ -1958,9 +1949,6 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
           <span class="sub">Turnos que já têm alguma carga distribuída — cada um com sua própria grade e total</span>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-ghost btn-sm no-print" onclick="copiarPrintPainel('panel-dist-resumo','Resumo da Distribuição')" title="Copia uma imagem do resumo para colar em qualquer lugar (Ctrl+V)">📷 Print</button>
-          <button class="btn btn-ghost btn-sm no-print" onclick="baixarFotoPainel('panel-dist-resumo','distribuicao-resumo')" title="Baixa uma foto (PNG) desta distribuição, igual às Cargas no Piso">⬇ Baixar</button>
-          <button class="btn btn-ghost btn-sm no-print" onclick="copiarDistribuicao('TODOS')">📋 Copiar tudo para Excel</button>
         </div>
       </div>
       <div id="resumo-turnos-container"></div>
@@ -2385,12 +2373,12 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
 <div class="modal-overlay" id="import-modal">
   <div class="modal-box">
     <div class="login-band">
-      <h1>Colar cargas da planilha</h1>
+      <h1 id="import-titulo">Cole as Cargas</h1>
       <p>Cole as linhas copiadas do Excel (com as colunas: Produtivo, Doca, Carga, Fornecedor, Liberação, D-1, Volume, SKU, Departamento, Status, Obs.)</p>
     </div>
     <div class="modal-body">
       <textarea id="import-textarea" placeholder="Cole aqui o intervalo copiado do Excel..."></textarea>
-      <p class="hint">Isso substitui todas as cargas do painel "Cargas no piso" pelas linhas coladas. Se a primeira linha for o cabeçalho (PRODUTIVO, DOCA...), ela é ignorada automaticamente. Status reconhecidos: Aguardando impressão, Pendente de etiquetagem, Em processo de etiquetagem, Parcialmente etiquetada, Carga etiquetada, Parcialmente distribuída, Em conferência.</p>
+      <p class="hint" id="import-aviso">Isso substitui todas as cargas do painel "Cargas no piso" pelas linhas coladas. Se a primeira linha for o cabeçalho (PRODUTIVO, DOCA...), ela é ignorada automaticamente. Status reconhecidos: Aguardando impressão, Pendente de etiquetagem, Em processo de etiquetagem, Parcialmente etiquetada, Carga etiquetada, Parcialmente distribuída, Em conferência.</p>
       <div class="modal-actions">
         <button class="btn btn-ghost btn-sm" onclick="closeImportModal()">Cancelar</button>
         <button class="btn btn-primary" style="width:auto;" onclick="importPisoFromPaste()">Importar</button>
@@ -2732,6 +2720,7 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
       <div class="aud-list" id="aud-list"></div>
       <div class="modal-actions">
         <button class="btn btn-ghost btn-sm" onclick="fecharAuditoria()">Fechar</button>
+        <button class="btn btn-primary" style="width:auto;" onclick="auditoriaImprimirMaiores(3)" title="Imprime direto os 3 itens de maior volume desta carga (do maior para o menor)">🖨 Imprimir as 3 maiores</button>
         <button class="btn btn-primary" style="width:auto;" onclick="imprimirAuditoria()">🖨 Imprimir auditoria</button>
       </div>
     </div>
@@ -3201,9 +3190,8 @@ function entrarNoApp(role){
   const podeRelPiso = role === 'admin' || role === 'conferente';
   document.getElementById('piso-actions').style.display = (isAdmin || podeRelPiso) ? 'flex' : 'none';
   document.getElementById('btn-rel-piso').style.display = podeRelPiso ? 'inline-block' : 'none';
-  document.getElementById('btn-add-piso').style.display = isAdmin ? 'inline-block' : 'none';
+  document.getElementById('btn-add-piso').style.display = (isAdmin || role === 'conferente') ? 'inline-block' : 'none';
   document.getElementById('btn-colar-piso').style.display = (isAdmin || role === 'conferente') ? 'inline-block' : 'none';
-  document.getElementById('btn-foto-piso').style.display = (isAdmin || role === 'conferente') ? 'inline-block' : 'none';
   document.body.classList.add('logado');
   document.body.classList.toggle('is-admin', isAdmin);
   ['admin','encarregado','conferente','supervisor','operador','gerente','tv'].forEach(r => document.body.classList.toggle('role-' + r, r === role));
@@ -4471,7 +4459,7 @@ function renderPiso(){
     if(counts[st]) chips.push(`<button class="piso-chip ${pisoFiltroStatus === st ? 'on' : ''}" onclick="setPisoFiltro('${st}')">${PISO_CHIP_LABELS[st] || st} <b>${counts[st]}</b></button>`);
   });
   document.getElementById('piso-chips').innerHTML = (rowsVis.length && rowsVis.every(r => r.rel))
-    ? '<span class="piso-rel-note">📄 Preenchido com o Relatório: cargas 100% montadas, sem Status, Produtivo e Doca. Use "Colar da planilha" para voltar ao formato completo.</span>'
+    ? '<span class="piso-rel-note">📄 Preenchido com o Relatório: cargas 100% montadas, sem Status, Produtivo e Doca. Use "Cole as Cargas" para voltar ao formato completo.</span>'
     : chips.join('');
 
   // indicadores
@@ -4655,7 +4643,9 @@ function renderFila(){
 
   fila.sort((a,b) => (cargaCritica(b)?1:0) - (cargaCritica(a)?1:0)); // críticas primeiro
   let qtdCriticas = 0;
+  const qf = (document.getElementById('fila-busca').value || '').trim().toLowerCase();
   fila.forEach(row => {
+    if(qf && !(String(row.carga) + ' ' + String(row.fornecedor)).toLowerCase().includes(qf)){ if(cargaCritica(row)) qtdCriticas++; return; }
     const card = document.createElement('div');
     const crit = cargaCritica(row);
     if(crit) qtdCriticas++;
@@ -5611,7 +5601,12 @@ function importPisoFromPaste(){
     }
   });
 
-  pisoData = liberadas;
+  if(window.pisoModoAdd){
+    const ja = new Set(pisoData.map(r => String(r.carga).trim()));
+    const novas = new Map(liberadas.filter(r => !ja.has(String(r.carga).trim())).map(r => [String(r.carga).trim(), r]));
+    pisoData = pisoData.concat([...novas.values()]);
+    setTimeout(() => showToast(`✔ ${novas.size} carga(s) adicionada(s)` + (liberadas.length > novas.size ? ` · ${liberadas.length - novas.size} repetida(s) ignorada(s)` : '') + '.', false), 50);
+  } else pisoData = liberadas;
   savePiso();
   if(novasImpressas.length && typeof publicarAvisoImpressa === 'function') publicarAvisoImpressa(novasImpressas);
   closeImportModal();
@@ -7751,22 +7746,16 @@ function imprimirCargasPisoRetrato(){
     const neg = Number(r.d1) < 0 || cargaCritica(r);
     const obsTxt = (r.prioridade ? '<b>⚑ PRIORIDADE</b> ' : '') + (vazio(r.obs) ? '' : escapeHtml(r.obs));
     const marca = r.marcadoEtq ? ' ✔' : '';
-    return `<div class="ppr-row ${r.prioridade ? 'prio' : (ok ? 'ok' : '')}">
-      <div class="doca">${txt(r.doca)}</div>
-      <div class="carga">${txt(r.carga)}</div>
-      <div class="forn">${txt(r.fornecedor)}${vazio(r.departamento) ? '' : `<small>${escapeHtml(r.departamento)}</small>`}</div>
-      <div class="lib">${txt(r.liberacao)}</div>
-      <div class="d1 ${neg ? 'neg' : ''}">${r.d1 == null ? 0 : escapeHtml(r.d1)}</div>
-      <div class="vol">${fmtInt(vol)}<div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div></div>
-      <div class="sku">${r.sku == null ? 0 : escapeHtml(r.sku)}</div>
-      <div><span class="pill">${escapeHtml(STATUS_LABELS[r.status] || r.status || '')}${marca}</span></div>
-      <div class="prod">${txt(r.produtivo)}</div>
-      ${obsTxt ? `<div class="obs">${obsTxt}</div>` : ''}
+    return `<div class="ppr-c ${r.prioridade ? 'prio' : ''} ${cargaCritica(r) ? 'crit' : ''}">
+      <div class="l1"><b>${txt(r.carga)}</b><span>D-1 ${r.d1 == null ? 0 : escapeHtml(r.d1)}</span></div>
+      <div class="fo">${txt(r.fornecedor)}</div>
+      <div>${txt(r.liberacao)} · <b>${fmtInt(vol)}</b> vol · ${r.sku == null ? 0 : escapeHtml(r.sku)} SKU</div>
+      ${modoRelPrint ? '' : `<div>Doca ${txt(r.doca)} · ${escapeHtml(STATUS_LABELS[r.status] || r.status || '')}${marca}${vazio(r.produtivo) ? '' : ' · ' + escapeHtml(r.produtivo)}</div>`}
+      ${obsTxt ? `<div>${obsTxt}</div>` : ''}
     </div>`;
   };
-  const colunas = '<div class="ppr-cols"><span>Doca</span><span>Carga</span><span>Fornecedor</span><span>Liberação</span><span>D-1</span><span>Volume</span><span>SKU</span><span>Status</span><span>Produtivo</span></div>';
   const grupo = (titulo, lista, ok) => lista.length
-    ? `<div class="ppr-grp ${ok ? 'ok' : ''}">${titulo} — ${lista.length}</div>${colunas}${lista.map(r => linha(r, ok)).join('')}`
+    ? `<div class="ppr-grp ${ok ? 'ok' : ''}">${titulo} — ${lista.length}</div><div class="ppr-lado">${lista.map(r => linha(r, ok)).join('')}</div>`
     : '';
 
   /* ---- Fila de Distribuição + Portaria + Resumo da Distribuição (não vão para o Operador, que não enxerga esse bloco) ---- */
@@ -7812,7 +7801,7 @@ function imprimirCargasPisoRetrato(){
     const secRes = `<div class="ppr-sec"><span>Resumo da distribuição</span><small>Turnos com carga distribuída</small></div>` +
       (turnosAtivos.length ? turnosAtivos.map(blocoTurno).join('') : '<div class="ppr-vazio">Nenhum turno com carga distribuída ainda.</div>');
 
-    secoesDist = secFila + secPor + secRes;
+    secoesDist = secRes;
   }
 
   const { curto, extenso } = todayLabel();
@@ -7840,15 +7829,20 @@ function imprimirCargasPisoRetrato(){
     <div class="ppr-foot">Supervisão Operacional — Painel CD</div>
   </div>`;
 
-  /* sem redução de escala: a letra fica grande e o que não couber segue para a próxima página */
+    area.removeAttribute('style');
+  const fit = area.firstElementChild;
+  /* mede fora da tela e reduz um pouco (até 75%) para caber em 1 folha */
+  area.style.cssText = 'display:block; position:absolute; left:-99999px; top:0;';
+  let z = 1;
+  for(; z > 0.75; z -= 0.05){ fit.style.width = (1060 / z) + 'px'; if(fit.offsetHeight * z <= 725) break; }
+  fit.style.width = (1060 / z) + 'px'; fit.style.zoom = z;
   area.removeAttribute('style');
-  area.firstElementChild.removeAttribute('style');
 
   const velho = document.getElementById('pp-page-style');
   if(velho) velho.remove();
   const st = document.createElement('style');
   st.id = 'pp-page-style';
-  st.textContent = '@page{ size:A4 portrait; margin:8mm; }';
+  st.textContent = '@page{ size:A4 landscape; margin:7mm; }';
   document.head.appendChild(st);
 
   document.body.setAttribute('data-print-target', 'piso');
@@ -8058,6 +8052,20 @@ function auditoriaMarcarAgrupados(){
   auditoriaCtx.itens.forEach((it, idx) => { if(it.totalAgrup > 0){ auditoriaSel.add(idx); n++; } });
   if(n === 0) showToast('Nenhum item desta carga tem loja agrupada.', false);
   renderAuditoria();
+}
+
+/* Imprime só os N itens de MAIOR volume da carga (padrão 3), do maior para o menor — sem precisar marcar nada */
+function auditoriaImprimirMaiores(n){
+  if(!auditoriaCtx || !currentUser) return;
+  n = Math.max(1, Math.floor(Number(n) || 3));
+  const orig = auditoriaCtx;
+  if(!orig.itens.length){ showToast('Esta carga não tem itens para auditar.', true); return; }
+  const maiores = orig.itens.slice().sort((x, y) => (y.total - x.total) || cmpNat(x.cod, y.cod)).slice(0, n);
+  const selOrig = Array.from(auditoriaSel);
+  auditoriaCtx = Object.assign({}, orig, { itens: maiores });
+  auditoriaSel.clear(); maiores.forEach((_, i) => auditoriaSel.add(i));
+  try{ imprimirAuditoria(); }
+  finally{ auditoriaCtx = orig; auditoriaSel.clear(); selOrig.forEach(i => auditoriaSel.add(i)); }
 }
 
 /* Impressão: 1 item por página inteira, A4 PAISAGEM, no modelo da planilha de auditoria do Excel */
@@ -12021,7 +12029,7 @@ async function baixarResumo(modo){
       const out = document.createElement('canvas'); out.width = w; out.height = h;
       const ctx = out.getContext('2d');
       ctx.fillStyle = corFundo; ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#ff8a1f'; ctx.font = '700 ' + Math.round(30 * escala) + 'px Arial, Helvetica, sans-serif'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#FF8A1F'; ctx.font = '700 ' + Math.round(30 * escala) + 'px Arial, Helvetica, sans-serif'; ctx.textBaseline = 'middle';
       const agora = new Date();
       ctx.fillText('RESUMO — ' + fmtDia(diaOperacional()) + ' · gerado às ' + agora.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' }), Math.round(14 * escala), Math.round(topo / 2));
       let y = topo;
@@ -12491,14 +12499,14 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
     const n = ($('exp-f-pag') && $('exp-f-pag').value === '2') ? 2 : 1;
     const agora = new Date();
     const css = '@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff}'
-      + '.top{display:flex;justify-content:space-between;align-items:flex-end;background:#000;color:#fff;padding:3mm 4mm;border-bottom:2mm solid #ff8a1f;margin-bottom:3mm}'
-      + '.top h1{margin:0;font-size:25pt;letter-spacing:1px;line-height:1;color:#ff8a1f}.top h1 small{display:block;font-size:11pt;font-weight:700;letter-spacing:2px;margin-top:1.5mm;color:#fff}'
-      + '.top .meta{text-align:right;font-size:10.5pt;line-height:1.35}.top .meta b{font-size:13pt;color:#ff8a1f}'
-      + '.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;margin-bottom:3mm}.kpi{border:.6mm solid #000;border-left:2.5mm solid #ff8a1f;padding:1.5mm 3mm}.kpi small{display:block;font-size:8.5pt;font-weight:700;letter-spacing:1px;text-transform:uppercase}.kpi b{font-size:19pt}'
+      + '.top{display:flex;justify-content:space-between;align-items:flex-end;background:#000;color:#fff;padding:3mm 4mm;border-bottom:2mm solid #FF8A1F;margin-bottom:3mm}'
+      + '.top h1{margin:0;font-size:25pt;letter-spacing:1px;line-height:1;color:#FF8A1F}.top h1 small{display:block;font-size:11pt;font-weight:700;letter-spacing:2px;margin-top:1.5mm;color:#fff}'
+      + '.top .meta{text-align:right;font-size:10.5pt;line-height:1.35}.top .meta b{font-size:13pt;color:#FF8A1F}'
+      + '.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;margin-bottom:3mm}.kpi{border:.6mm solid #000;border-left:2.5mm solid #FF8A1F;padding:1.5mm 3mm}.kpi small{display:block;font-size:8.5pt;font-weight:700;letter-spacing:1px;text-transform:uppercase}.kpi b{font-size:19pt}'
       + '.ex-t{width:100%;border-collapse:collapse;font-size:11.5pt}'
-      + '.ex-t thead{display:table-header-group}.ex-t th{background:#ff8a1f;color:#000;font-weight:800;font-size:9pt;letter-spacing:.8px;text-transform:uppercase;text-align:left;padding:1.8mm;border:.4mm solid #000}'
+      + '.ex-t thead{display:table-header-group}.ex-t th{background:#FF8A1F;color:#000;font-weight:800;font-size:9pt;letter-spacing:.8px;text-transform:uppercase;text-align:left;padding:1.8mm;border:.4mm solid #000}'
       + '.ex-t td{padding:1.6mm 1.8mm;border-bottom:.25mm solid #777;vertical-align:top}.ex-t tr{break-inside:avoid;page-break-inside:avoid}'
-      + '.ex-loja td{border:.6mm solid #000;background:#000;color:#fff;font-size:13pt;padding:1.5mm 2.5mm}.ex-loja td span{font-size:9.5pt;margin-left:4mm;font-weight:400;color:#ff8a1f}'
+      + '.ex-loja td{border:.6mm solid #000;background:#000;color:#fff;font-size:13pt;padding:1.5mm 2.5mm}.ex-loja td span{font-size:9.5pt;margin-left:4mm;font-weight:400;color:#FF8A1F}'
       + '.ex-ag{font-weight:800;font-size:12.5pt;white-space:nowrap}.ex-cod{display:block;font-size:8.5pt;color:#333;font-weight:400}'
       + '.ex-dias{text-align:center;font-weight:800;font-size:13pt}.ex-dias.crit{outline:.6mm solid #000;outline-offset:-1.2mm}'
       + '.ex-n{text-align:right;font-weight:800}.ex-sem{font-style:italic;color:#333}'
@@ -12631,16 +12639,16 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
   const $ = id => document.getElementById(id);
   const esc = s => escapeHtml(String(s == null ? '' : s));
   const num = v => Number(v) || 0;
-  const STC = { 'NÃO ANALISADO':'#888', 'AGUARDANDO IMPRESSÃO':'#9aa0a6', 'PENDENTE DE ETIQUETAGEM':'#ff8a1f', 'EM PROCESSO DE ETIQUETAGEM':'#ffd23f', 'PARCIALMENTE ETIQUETADA':'#4cc3ff', 'CARGA ETIQUETADA':'#3ddc84', 'PARCIALMENTE DISTRIBUIDA':'#b794f6', 'EM CONFERÊNCIA':'#f783ac' };
+  const STC = { 'NÃO ANALISADO':'#888', 'AGUARDANDO IMPRESSÃO':'#9aa0a6', 'PENDENTE DE ETIQUETAGEM':'#FF8A1F', 'EM PROCESSO DE ETIQUETAGEM':'#ffd23f', 'PARCIALMENTE ETIQUETADA':'#4cc3ff', 'CARGA ETIQUETADA':'#3ddc84', 'PARCIALMENTE DISTRIBUIDA':'#b794f6', 'EM CONFERÊNCIA':'#f783ac' };
   let sig = '', prevPiso = null, prevDist = null, prevDocas = null;
   const prevVals = {};
   const layVisivel = () => abaAtual === 'layout' || (typeof tvAtivo !== 'undefined' && tvAtivo && ((tvSlides()[tvIdx] || {}).id === 'panel-layout'));
 
   const RODA = x => '<g class="lay-rd" style="transform-origin:' + x + 'px 58px"><circle cx="' + x + '" cy="58" r="8" fill="#111" stroke="#ddd" stroke-width="2"/><path d="M' + (x - 6) + ' 58h12M' + x + ' 52v12" stroke="#ddd" stroke-width="2"/></g>';
   function svgVeic(tipo){
-    if(tipo === 'carreta') return '<svg viewBox="0 0 270 72" class="lay-v" aria-hidden="true"><rect x="4" y="6" width="190" height="46" rx="3" fill="#ececec" stroke="#222" stroke-width="2"/><rect x="4" y="26" width="190" height="9" fill="#ff8a1f"/><path d="M200 52V14h40l22 18v20z" fill="#ff8a1f" stroke="#222" stroke-width="2"/><path d="M208 20h26l14 12h-40z" fill="#bfe6ff" stroke="#222" stroke-width="1.5"/>' + RODA(34) + RODA(58) + RODA(160) + RODA(232) + '</svg>';
-    if(tipo === 'caminhao') return '<svg viewBox="0 0 220 72" class="lay-v" aria-hidden="true"><rect x="4" y="8" width="136" height="44" rx="3" fill="#ececec" stroke="#222" stroke-width="2"/><rect x="4" y="26" width="136" height="9" fill="#ff8a1f"/><path d="M146 52V16h34l24 18v18z" fill="#ff8a1f" stroke="#222" stroke-width="2"/><path d="M154 22h22l12 12h-34z" fill="#bfe6ff" stroke="#222" stroke-width="1.5"/>' + RODA(32) + RODA(54) + RODA(178) + '</svg>';
-    return '<svg viewBox="0 0 130 72" class="lay-v" aria-hidden="true"><path d="M6 52V16h66l22 16h26v20z" fill="#ff8a1f" stroke="#222" stroke-width="2"/><path d="M78 21l14 11H72z" fill="#bfe6ff" stroke="#222" stroke-width="1.5"/>' + RODA(32) + RODA(98) + '</svg>';
+    if(tipo === 'carreta') return '<svg viewBox="0 0 270 72" class="lay-v" aria-hidden="true"><rect x="4" y="6" width="190" height="46" rx="3" fill="#ececec" stroke="#222" stroke-width="2"/><rect x="4" y="26" width="190" height="9" fill="#FF8A1F"/><path d="M200 52V14h40l22 18v20z" fill="#FF8A1F" stroke="#222" stroke-width="2"/><path d="M208 20h26l14 12h-40z" fill="#bfe6ff" stroke="#222" stroke-width="1.5"/>' + RODA(34) + RODA(58) + RODA(160) + RODA(232) + '</svg>';
+    if(tipo === 'caminhao') return '<svg viewBox="0 0 220 72" class="lay-v" aria-hidden="true"><rect x="4" y="8" width="136" height="44" rx="3" fill="#ececec" stroke="#222" stroke-width="2"/><rect x="4" y="26" width="136" height="9" fill="#FF8A1F"/><path d="M146 52V16h34l24 18v18z" fill="#FF8A1F" stroke="#222" stroke-width="2"/><path d="M154 22h22l12 12h-34z" fill="#bfe6ff" stroke="#222" stroke-width="1.5"/>' + RODA(32) + RODA(54) + RODA(178) + '</svg>';
+    return '<svg viewBox="0 0 130 72" class="lay-v" aria-hidden="true"><path d="M6 52V16h66l22 16h26v20z" fill="#FF8A1F" stroke="#222" stroke-width="2"/><path d="M78 21l14 11H72z" fill="#bfe6ff" stroke="#222" stroke-width="1.5"/>' + RODA(32) + RODA(98) + '</svg>';
   }
   const PAL = '<svg class="lay-pal" viewBox="0 0 28 24" aria-hidden="true"><rect x="3" y="3" width="10" height="8" fill="#c8913f" stroke="#000"/><rect x="15" y="3" width="10" height="8" fill="#c8913f" stroke="#000"/><rect x="9" y="11" width="10" height="8" fill="#e0a850" stroke="#000"/><rect x="1" y="19" width="26" height="3" fill="#8a6a3a" stroke="#000"/></svg>';
 
@@ -12656,7 +12664,7 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
   }
 
   function tile(r, nova){
-    const stt = String(r.status || ''), cor = STC[stt] || '#ff8a1f', trab = /PENDENTE|PROCESSO/.test(stt);
+    const stt = String(r.status || ''), cor = STC[stt] || '#FF8A1F', trab = /PENDENTE|PROCESSO/.test(stt);
     const k = sepNorm(r.carga);
     const tip = (r.fornecedor || '') + ' · carga ' + r.carga + ' · ' + fmtInt(num(r.volume)) + ' vol';
     return '<div class="lay-c' + (trab ? ' trab' : '') + (nova ? ' nova' : '') + '" data-k="' + esc(k) + '" style="--sc:' + cor + '" title="' + esc(tip) + '">' + PAL
@@ -12734,7 +12742,7 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
     const volPiso = (pisoData || []).reduce((t, r) => t + num(r.volume), 0);
     const velhas = (pisoData || []).filter(r => num(r.d1) < 0).length;
     const porSt = {}; (pisoData || []).forEach(r => { const k = String(r.status || ''); porSt[k] = (porSt[k] || 0) + 1; });
-    const chips = Object.keys(porSt).map(k => '<span class="lay-chip" style="--sc:' + (STC[k] || '#ff8a1f') + '">' + porSt[k] + ' ' + esc(STATUS_LABELS[k] || k) + '</span>').join('') + (velhas ? '<span class="lay-chip" style="--sc:#ff5a5a">' + velhas + ' com D-1 ou mais</span>' : '');
+    const chips = Object.keys(porSt).map(k => '<span class="lay-chip" style="--sc:' + (STC[k] || '#FF8A1F') + '">' + porSt[k] + ' ' + esc(STATUS_LABELS[k] || k) + '</span>').join('') + (velhas ? '<span class="lay-chip" style="--sc:#ff5a5a">' + velhas + ' com D-1 ou mais</span>' : '');
     const pct = (mont.vol + mont.agr) > 0 ? Math.round(mont.vol / (mont.vol + mont.agr) * 100) : 0;
     const nDocas = piso.arr.filter(a => a[0]).length;
 
@@ -13000,6 +13008,87 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
   };
 })();
 </script>
+
+
+<style id="ajustes-css">
+.fila-busca{ padding:0 18px; } .fila-busca input{ width:100%; max-width:460px; padding:10px 12px; background:var(--input-bg); border:1px solid var(--line); border-radius:7px; color:var(--text); }
+#sug-carga{ position:fixed; z-index:9000; display:none; max-height:260px; overflow-y:auto; background:var(--panel); border:1px solid var(--band); border-radius:8px; box-shadow:0 12px 30px rgba(0,0,0,.6); }
+#sug-carga button{ display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); color:var(--text); padding:9px 12px; cursor:pointer; font-size:.85rem; }
+#sug-carga button:hover{ background:#20160b; } #sug-carga small{ display:block; padding:6px 12px; color:var(--text-dim); }
+.pp-ret .ppr-fit{ columns:2; column-gap:7mm; column-rule:1px solid #000; }
+.pp-ret .ppr-head, .pp-ret .ppr-kpis{ column-span:all; }
+.pp-ret .ppr-head h1{ font-size:19px; } .pp-ret .ppr-head .ppr-data{ font-size:10px; }
+.pp-ret .ppr-kpis{ margin:6px 0; } .pp-ret .ppr-kpi .n{ font-size:17px; } .pp-ret .ppr-kpi .l, .pp-ret .ppr-kpi .s{ font-size:8.5px; } .pp-ret .ppr-kpi .b{ display:none; }
+.pp-ret .ppr-grp, .pp-ret .ppr-sec{ margin:6px 0 4px; font-size:11.5px; padding:3px 8px; break-after:avoid; }
+.pp-ret .ppr-lado{ font-size:0; }
+.pp-ret .ppr-c{ display:inline-block; vertical-align:top; width:49%; margin:0 1% 4px 0; border:1px solid #000; border-left-width:4px; border-radius:3px; padding:3px 5px; font-size:10px; line-height:1.3; break-inside:avoid; overflow-wrap:anywhere; }
+.pp-ret .ppr-c.crit{ border-left-width:8px; } .pp-ret .ppr-c.prio{ border-width:2px 2px 2px 8px; }
+.pp-ret .ppr-c .l1{ display:flex; justify-content:space-between; font-size:12px; font-weight:700; } .pp-ret .ppr-c .fo{ font-weight:700; }
+.pp-ret .ppr-total{ font-size:11px; padding:4px 8px; margin-top:6px; } .pp-ret .ppr-total b{ font-size:14px; }
+.pp-ret .ppr-turno h4{ font-size:11px; } .pp-ret .ppr-tab{ font-size:8px; } .pp-ret .ppr-tab th{ font-size:7px; padding:2px; } .pp-ret .ppr-tab td, .pp-ret .ppr-tab tfoot td{ padding:2px; font-size:8px; }
+</style>
+<script id="busca-proxima-js">
+(function(){
+  const noPiso = () => pisoData.map(r => [r.carga, r.fornecedor]);
+  const cross = () => (crossRawData || []).map(r => [r.carga, r.fornecedor]);
+  const itens = () => (crossRawData || []).map(r => [r.cod, r.descricao]);
+  const FONTES = {
+    'piso-busca': noPiso,
+    'fila-busca': () => pisoData.filter(pisoNaFila).map(r => [r.carga, r.fornecedor]),
+    'rc-busca': () => ((recData && recData.rows) || []).map(r => [r.carga, r.razao]),
+    'cross-seg-busca': cross, 'sep-fl-busca': cross, 'base-busca': cross,
+    'aud-busca': itens, 'opcl-busca': itens
+  };
+  const box = document.createElement('div'); box.id = 'sug-carga'; box.setAttribute('data-ro-ok', '');
+  document.body.appendChild(box);
+  const fechar = () => box.style.display = 'none';
+  let escolhendo = false, timer = 0;
+  function mostrar(id){
+    const el = document.getElementById(id); if(!el) return fechar();
+    const q = el.value.trim(); if(!/^\d{2,}$/.test(q)) return fechar();
+    const mapa = new Map();
+    FONTES[id]().forEach(([n, d]) => { n = String(n == null ? '' : n).trim(); if(n) mapa.set(n, d || ''); });
+    const todos = [...mapa.keys()];
+    const peso = n => n.endsWith(q) ? 0 : 1;
+    let achados = todos.filter(n => n.includes(q)).sort((a, b) => peso(a) - peso(b) || a.localeCompare(b));
+    let titulo = '';
+    if(!achados.length){
+      const fim = n => Math.abs(Number(n.slice(-q.length)) - Number(q));
+      achados = todos.filter(n => /^\d+$/.test(n)).sort((a, b) => fim(a) - fim(b)).slice(0, 5);
+      titulo = '<small>Sem correspondência exata. Numerações próximas:</small>';
+    }
+    if(!achados.length) return fechar();
+    box.innerHTML = titulo + achados.slice(0, 12).map(n => `<button type="button" data-n="${escapeHtml(n)}"><b>${escapeHtml(n)}</b> ${escapeHtml(mapa.get(n))}</button>`).join('');
+    const r = el.getBoundingClientRect();
+    Object.assign(box.style, { display:'block', left:r.left + 'px', top:(r.bottom + 4) + 'px', width:Math.max(r.width, 260) + 'px' });
+    box.dataset.alvo = id;
+  }
+  document.addEventListener('input', e => { const id = e.target.id; if(!FONTES[id] || escolhendo) return; clearTimeout(timer); timer = setTimeout(() => mostrar(id), 250); });
+  box.addEventListener('mousedown', e => e.preventDefault());
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button'); if(!b) return;
+    const el = document.getElementById(box.dataset.alvo);
+    if(el){ escolhendo = true; el.value = b.dataset.n; el.dispatchEvent(new Event('input', { bubbles:true })); escolhendo = false; }
+    fechar();
+  });
+  document.addEventListener('click', e => { if(!box.contains(e.target) && !FONTES[e.target.id]) fechar(); });
+  window.addEventListener('scroll', e => { if(e.target !== box) fechar(); }, true);
+
+  /* modos da janela de colagem */
+  const abrir = openImportModal;
+  const modo = add => {
+    window.pisoModoAdd = add;
+    document.getElementById('import-titulo').textContent = add ? 'Adicionar cargas' : 'Cole as Cargas';
+    const av = document.getElementById('import-aviso');
+    if(!av.dataset.orig) av.dataset.orig = av.textContent;
+    av.textContent = add ? 'As linhas coladas são somadas ao piso. Nada é apagado e cargas repetidas são ignoradas.' : av.dataset.orig;
+  };
+  openImportModal = function(){ modo(false); abrir(); };
+  window.openAddModal = function(){ modo(true); abrir(); };
+
+})();
+</script>
+
 
 </body>
 </html>

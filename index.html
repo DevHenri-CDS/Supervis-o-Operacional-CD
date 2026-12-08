@@ -1622,15 +1622,11 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
   </div>
 
   <div class="tabnav" id="tabnav">
-    <button class="tab-btn" id="tab-btn-rec" onclick="switchTab('rec')">Recebimento</button>
     <button class="tab-btn active" id="tab-btn-piso" onclick="switchTab('piso')">Cargas no Piso</button>
     <button class="tab-btn" id="tab-btn-cross" onclick="switchTab('cross')">Relatório</button>
-    <button class="tab-btn" id="tab-btn-exp" onclick="switchTab('exp')">Expedição</button>
-    <button class="tab-btn" id="tab-btn-layout" onclick="switchTab('layout')">Layout</button>
     <button class="tab-btn" id="tab-btn-sep" onclick="switchTab('sep')">Separação</button>
     <button class="tab-btn" id="tab-btn-org" onclick="switchTab('org')">Organizacional Operação</button>
     <button class="tab-btn" id="tab-btn-opor" onclick="switchTab('opor')">Oportunidades</button>
-    <button class="tab-btn" id="tab-btn-inv" onclick="switchTab('inv')">Inventário Rotativo</button>
     <button class="tab-btn" id="tab-btn-fech" onclick="switchTab('fech')" style="display:none;">Fechamentos</button>
   </div>
 
@@ -4182,7 +4178,7 @@ function switchTab(name){
   document.body.classList.toggle('piso-view', name === 'piso');
   ['rec','piso','cross','sep','org','fech'].forEach(n => {
     document.getElementById('tab-'+n).style.display = name === n ? 'block' : 'none';
-    document.getElementById('tab-btn-'+n).classList.toggle('active', name === n);
+    { const bb = document.getElementById('tab-btn-'+n); if(bb) bb.classList.toggle('active', name === n); }
   });
   if(name === 'rec') renderRecebimento();
   if(name === 'sep') renderSep();
@@ -12108,6 +12104,7 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
     if(name === 'fech' && !podeVerFechamentos()) name = 'piso';
     if((name === 'sep' || name === 'opor') && !sepPode()) name = 'piso';
     if((name === 'org' || name === 'inv') && !souAdmin()) name = 'piso';   // só o Administrador
+    if(['rec','exp','layout','inv'].indexOf(name) !== -1 && !(typeof tvAtivo !== 'undefined' && tvAtivo)) name = 'piso';   // guias removidas do menu (Layout segue na apresentação da TV)
     if(ABAS.indexOf(name) === -1) name = 'piso';
     abaAtual = name;
     document.body.classList.toggle('piso-view', name === 'piso');

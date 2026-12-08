@@ -1044,6 +1044,7 @@
     .au-tab tfoot td{ background:#eee !important; font-weight:700; font-size:12px; border-top:2px solid #000; height:8mm; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     .au-ass{ margin-top:4mm; font-size:11px; font-weight:700; }
     .au-ass span{ display:inline-block; border-bottom:1px solid #000; width:120mm; margin-left:6px; }
+    .au-obs{ margin-top:2mm; border-top:1px solid #000; padding-top:1mm; font:700 10px Arial,sans-serif; color:#000; text-align:center; letter-spacing:.02em; }
     .au-pag{ margin-top:2mm; font-size:8px; color:#555; text-align:right; }
     .au-cracha{ height:100%; display:flex; align-items:center; justify-content:center; }
     .au-cracha-box{ width:200mm; border:3mm solid #000; border-radius:6mm; padding:10mm 12mm; text-align:left; background:#fff; }
@@ -7919,10 +7920,11 @@ function auditoriaItens(carga){
     const emb = String(r.embalagem || r.embl || '').trim();
     const k = cod + '|' + emb;
     let it = mapa.get(k);
-    if(!it){ it = { cod, emb, descricao: r.descricao || '', lojas: new Map(), agrup: new Map(), total: 0, totalAgrup: 0 }; mapa.set(k, it); }
+    if(!it){ it = { cod, emb, descricao: r.descricao || '', lojas: new Map(), agrup: new Map(), masters: new Map(), total: 0, totalAgrup: 0 }; mapa.set(k, it); }
     const loja = normLoja(r.destino) || 'SEM DESTINO';
     const q = Number(r.qtd) || 0;
     it.lojas.set(loja, (it.lojas.get(loja) || 0) + q);
+    { const mid = String(r.master || '').trim(); if(mid){ if(!it.masters.has(loja)) it.masters.set(loja, new Set()); it.masters.get(loja).add(mid); } }   // etiquetas = masters distintos do relatório
     it.total += q;
     if(String(r.status || '').toUpperCase().includes('AGRUPAD')){
       it.agrup.set(loja, (it.agrup.get(loja) || 0) + q);
@@ -8068,6 +8070,7 @@ function imprimirAuditoria(){
   const { curto } = todayLabel();
   const d = new Date();
   const hora = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  const turnoImp = turnoPorHorario(d);   // turno em que a impressão foi gerada, pela hora (T1 05:55–14:20 · T2 14:21–22:20 · T3 22:21–05:54)
   const larg = [15, 10, 7, 7, 7, 7, 8, 9, 8, 22]; // Loja, Cód. item WMS, Qtd, Falta, Sobra, Avaria, Cx violada, Arrumação, Etiqueta, Produtivo/Distribuidor
 
   const paginas = escolhidos.map((it, n) => {
@@ -8075,7 +8078,7 @@ function imprimirAuditoria(){
     const lojasAgr0 = Array.from(it.agrup.entries());
     const invalida0 = lojasAgr0.length > 0;
     // altura útil da folha para as linhas das lojas (mm): folha 193 - cabeçalhos/rodapé fixos - faixas de aviso
-    const fixo = 58 + (invalida0 ? 19 : 0) + 4;
+    const fixo = 64 + (invalida0 ? 19 : 0) + 4;   // +6mm: observação do Cross-Docking no rodapé
     const disp = 193 - fixo;
     const duas = (disp / Math.max(1, lojas.length) - 0.35) < 4.4;          // muitas lojas: divide em 2 colunas
     const nLin = duas ? Math.ceil(lojas.length / 2) : lojas.length;
@@ -8112,7 +8115,7 @@ function imprimirAuditoria(){
       ? `<div class="au-marca"><div class="au-marca-txt"><span class="m1">AUDITORIA INVALIDADA</span><span class="m2">ITEM AGRUPADO — POR GENTILEZA, DESCARTAR!</span></div></div>`
       : '';
     return `<section class="au-page${invalida ? ' au-inv' : ''}">
-      <div class="au-titulo">AUDITORIA POR ITEM — CD SECOS<span>${curto} · ${hora} · impresso por ${escapeHtml(currentUser.nome)}</span></div>
+      <div class="au-titulo">AUDITORIA POR ITEM — CD SECOS<span>${curto} · ${hora} · TURNO: ${turnoImp} · impresso por ${escapeHtml(currentUser.nome)}</span></div>
       ${faixaInv}${marcaInv}
       <table class="au-meta">
         <tr>
@@ -8127,6 +8130,7 @@ function imprimirAuditoria(){
       ${aviso}
       ${corpoTab}
       <div class="au-ass">ASS. CONFERENTE: <span></span></div>
+      <div class="au-obs">OBS.: Esta auditoria apenas contabiliza o volume referente ao Cross-Docking.</div>
       <div class="au-pag">Item ${n + 1} de ${escolhidos.length}</div>
     </section>`;
   }).join('');
@@ -8139,6 +8143,7 @@ function imprimirAuditoria(){
       <div class="au-cracha-l"><small>VOLUME:</small>${fmtInt(volume || 0)}</div>
       <div class="au-cracha-l"><small>SKU:</small>${fmtInt(sku || 0)}</div>
       <div class="au-cracha-l"><small>AGING:</small>${escapeHtml(liberacao || '—')}</div>
+      <div class="au-cracha-l"><small>TURNO:</small>${turnoImp}</div>
     </div></div></section>`;
   document.getElementById('audit-print-area').innerHTML = ((currentUser && currentUser.role === 'conferente') ? '' : cracha) + paginas;
 
@@ -12795,6 +12800,17 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
   .aux-lista .al-it mark{ background:#ffd23f; color:#000; border-radius:2px; padding:0 1px; }
   .aux-lista .al-vazio{ padding:10px; font-size:.8rem; color:var(--text-dim); font-style:italic; }
   .aux-info{ padding:9px 12px; border-radius:8px; background:var(--input-bg); border:1px solid var(--line); font-size:.85rem; line-height:1.35; margin-bottom:10px; }
+  .aux-resumo{ border:1px solid var(--band); border-radius:10px; background:var(--panel); padding:10px 12px; margin-bottom:10px; }
+  .aux-resumo h4{ margin:0 0 6px; font-family:'Oswald',sans-serif; letter-spacing:.05em; color:var(--band); font-size:.95rem; }
+  .aux-resumo .ar-k{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .aux-resumo .ar-k div{ flex:1; min-width:90px; background:var(--input-bg); border:1px solid var(--line); border-radius:8px; padding:5px 8px; text-align:center; }
+  .aux-resumo .ar-k b{ display:block; font-family:'Oswald',sans-serif; font-size:1.35rem; line-height:1.1; }
+  .aux-resumo .ar-k span{ font-size:.58rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--text-dim); }
+  .aux-resumo .ar-l{ max-height:190px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  .aux-resumo table{ width:100%; border-collapse:collapse; font-size:.82rem; }
+  .aux-resumo th{ position:sticky; top:0; background:var(--panel); text-align:left; font-size:.6rem; letter-spacing:.07em; text-transform:uppercase; color:var(--text-dim); padding:4px 8px; border-bottom:1px solid var(--line); }
+  .aux-resumo td{ padding:3px 8px; border-bottom:1px solid var(--line); } .aux-resumo td.n, .aux-resumo th.n{ text-align:right; font-variant-numeric:tabular-nums; }
+  .aux-resumo tr.agr td{ color:var(--danger); font-weight:700; }
   .aux-info.err{ color:var(--danger); border-color:var(--danger); }
   .aux-card{ border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:10px; background:var(--panel); }
   .aux-card h3{ margin:0 0 8px; color:var(--band); font-family:'Oswald',sans-serif; letter-spacing:.06em; font-size:1rem; }
@@ -12828,6 +12844,7 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
       </div>
       <div class="aux-lista" id="aux-lista" style="display:none;"></div>
       <div class="aux-info" id="aux-info">Informe a carga.</div>
+      <div class="aux-resumo" id="aux-resumo" style="display:none;"></div>
       <div id="aux-opcoes" style="display:none;">
         <div class="aux-card">
           <h3>AUDITORIA</h3>
@@ -12885,7 +12902,8 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
     let l = a.itens.slice();
     if(q){
       l = l.filter(it => String(it.cod).toLowerCase().includes(q) || (/[a-z]/i.test(q) && String(it.descricao || '').toLowerCase().includes(q)));
-      l = l.map((it, i) => ({ it, i })).sort((x, y) => ((String(y.it.cod).toLowerCase().startsWith(q) ? 1 : 0) - (String(x.it.cod).toLowerCase().startsWith(q) ? 1 : 0)) || (x.i - y.i)).map(o => o.it);
+      const rk = it => { const c = String(it.cod).toLowerCase(); return c.endsWith(q) ? 0 : (c.startsWith(q) ? 1 : 2); };   // últimos dígitos primeiro
+      l = l.map((it, i) => ({ it, i })).sort((x, y) => (rk(x.it) - rk(y.it)) || (x.i - y.i)).map(o => o.it);
     }
     const MAX = 80, vis = l.slice(0, MAX);
     const dest = c => { c = String(c); const i = q ? c.toLowerCase().indexOf(q) : -1; return i < 0 ? esc(c) : esc(c.slice(0, i)) + '<mark>' + esc(c.slice(i, i + q.length)) + '</mark>' + esc(c.slice(i + q.length)); };
@@ -12895,11 +12913,27 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
         : '<div class="al-vazio">Nenhum item desta carga começa/contém “' + esc(q) + '”.</div>')
       + (l.length > MAX ? '<div class="al-vazio">+ ' + (l.length - MAX) + ' itens — continue digitando para filtrar.</div>' : '');
   }
+  /* visual resumido da auditoria do item escolhido: lojas, volume e etiquetas (= quantidade de masters do relatório) */
+  function auxResumo(a){
+    const el = $('aux-resumo'); if(!el || !a.doItem.length) return;
+    const lojas = new Map(), agr = new Map(), mst = new Map(), mTodos = new Set(); let tot = 0;
+    a.doItem.forEach(it => { it.lojas.forEach((q, l) => lojas.set(l, (lojas.get(l) || 0) + q)); it.agrup.forEach((q, l) => agr.set(l, (agr.get(l) || 0) + q)); (it.masters || new Map()).forEach((set, l) => { if(!mst.has(l)) mst.set(l, new Set()); set.forEach(m => { mst.get(l).add(m); mTodos.add(m); }); }); tot += it.total; });
+    const ls = Array.from(lojas.entries()).sort((x, y) => cmpNat(x[0], y[0]));
+    const it0 = a.doItem[0], totAgr = Array.from(agr.values()).reduce((s, q) => s + q, 0);
+    el.innerHTML = '<h4>AUDITORIA · ' + esc(it0.cod) + ' — ' + esc(it0.descricao || '') + (it0.emb ? ' · ' + esc(it0.emb) : '') + '</h4>'
+      + '<div class="ar-k"><div><b>' + ls.length + '</b><span>Lojas</span></div><div><b>' + fmtInt(tot) + '</b><span>Volume</span></div><div><b>' + (mTodos.size ? fmtInt(mTodos.size) : '—') + '</b><span>Etiquetas (masters)</span></div></div>'
+      + (totAgr ? '<div class="aux-info err" style="margin-bottom:8px;">⚠ Item AGRUPADO em ' + agr.size + ' loja(s): ' + fmtInt(totAgr) + ' volume(s) — a auditoria sai invalidada.</div>' : '')
+      + '<div class="ar-l"><table><thead><tr><th>Loja</th><th class="n">Volume</th><th class="n">Etiquetas</th></tr></thead><tbody>'
+      + ls.map(([l, q]) => '<tr class="' + (agr.get(l) ? 'agr' : '') + '"><td>' + esc(l) + (agr.get(l) ? ' ⚠ agrup. ' + fmtInt(agr.get(l)) : '') + '</td><td class="n">' + fmtInt(q) + '</td><td class="n">' + (mst.get(l) ? fmtInt(mst.get(l).size) : '—') + '</td></tr>').join('')
+      + '</tbody></table></div>';
+    el.style.display = 'block';
+  }
   window.auxEscolher = function(cod){ $('aux-cod').value = cod; auxAtualizar(); };
   window.auxAtualizar = function(){
     const a = achar(), info = $('aux-info'), ops = $('aux-opcoes');
     info.className = 'aux-info';
     auxLista(a);
+    { const rs0 = $('aux-resumo'); if(rs0){ rs0.style.display = 'none'; rs0.innerHTML = ''; } }
     if(!a){ info.textContent = 'Informe a carga.'; ops.style.display = 'none'; return; }
     if(!a.itens.length && !a.row){ info.className = 'aux-info err'; info.textContent = 'Carga ' + a.carga + ' não encontrada (nem na Base/relatório, nem em Cargas no Piso, nem na Distribuição).'; ops.style.display = 'none'; return; }
     const desc = a.row ? (a.row.fornecedor || a.row.descricao || '') : '';
@@ -12907,6 +12941,7 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
     if(a.cod){ t += a.doItem.length ? '<br>Item <b>' + esc(a.cod) + '</b>: ' + esc(a.doItem[0].descricao) + ' · qtd ' + a.doItem.reduce((s, it) => s + it.total, 0) : (a.itens.some(it => nCarga(it.cod).includes(a.cod)) ? '<br>Escolha o item na lista acima.' : '<br><span style="color:var(--danger)">Item ' + esc(a.cod) + ' não existe nesta carga.</span>'); }
     info.innerHTML = t; ops.style.display = 'block';
     $('aux-btn-item').disabled = !a.doItem.length;
+    auxResumo(a);
     const bd = $('aux-btn-dist'), di = $('aux-dist-info');
     if(a.iPiso >= 0){ di.textContent = 'A carga está em Cargas no Piso e irá para a Distribuição do turno ' + turnoAtivo + ', como distribuída.'; bd.disabled = false; bd.textContent = 'Distribuir no turno ' + turnoAtivo; }
     else if(a.iDist >= 0){ const r = distData[a.iDist]; di.textContent = 'Já está distribuída (turno ' + (r.turno || '?') + ', ' + (r.horaDist || '') + ').'; bd.disabled = true; bd.textContent = 'Já distribuída'; }
@@ -13025,7 +13060,8 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
     'fila-busca': () => pisoData.filter(pisoNaFila).map(r => [r.carga, r.fornecedor]),
     'rc-busca': () => ((recData && recData.rows) || []).map(r => [r.carga, r.razao]),
     'cross-seg-busca': cross, 'sep-fl-busca': cross, 'base-busca': cross,
-    'aud-busca': itens, 'opcl-busca': itens
+    'aud-busca': itens, 'opcl-busca': itens,
+    'aux-carga': () => cross().concat((distData || []).map(r => [r.carga, r.descricao])).concat(noPiso())
   };
   const box = document.createElement('div'); box.id = 'sug-carga'; box.setAttribute('data-ro-ok', '');
   document.body.appendChild(box);

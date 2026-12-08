@@ -951,6 +951,11 @@ body.uf-aberto #cam-float{ display:none !important; }
   }
 
 
+  /* selo "Loja em Doca" / "Loja Carregada" (status vindo da Expedição) */
+  .rel-exp{ display:inline-block; margin-left:12px; padding:1px 10px; border-radius:999px; border:1px solid; font:700 .72rem 'Oswald',sans-serif; letter-spacing:.05em; text-transform:uppercase; vertical-align:middle; }
+  .rel-exp.doca{ background:var(--warn-bg); color:var(--warn-text); border-color:var(--warn-text); }
+  .rel-exp.carr{ background:var(--ok-bg); color:var(--ok-text); border-color:var(--ok-text); }
+
   /* ---------- IMPRESSÃO: LAYOUTS NOVOS DO RELATÓRIO MONTADO (Executivo · Conferência por loja) ---------- */
   @media print{
     #cross-print-area[data-layout="exec"], #cross-print-area[data-layout="conf"]{ text-align:left; font-family:Arial,Helvetica,sans-serif; color:#111; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -988,6 +993,10 @@ body.uf-aberto #cam-float{ display:none !important; }
     #cross-print-area[data-layout="exec"] tr.cx-grp td span{ float:right; text-transform:none; font-weight:700; color:#7a3500; }
     #cross-print-area[data-layout="exec"] tfoot td{ background:#000 !important; color:#fff !important; font-weight:700; border:0; padding:2mm 1.6mm; font-size:9px; }
     #cross-print-area[data-layout="exec"] tfoot td.cx-n{ color:#FF8A1F !important; }
+
+    #cross-print-area[data-layout="exec"] em.cx-st, #cross-print-area[data-layout="conf"] em.cv-st{ font-style:normal; display:inline-block; padding:.3mm 2mm; margin-right:2mm; border-radius:1mm; font-size:7.5px; font-weight:700; letter-spacing:.03em; text-transform:uppercase; }
+    #cross-print-area em.doca{ background:#FF8A1F !important; color:#000 !important; }
+    #cross-print-area em.carr{ background:#1E7B3A !important; color:#fff !important; }
 
     /* ===== CONFERÊNCIA POR LOJA (retrato) ===== */
     #cross-print-area[data-layout="conf"] .cv-head{ display:flex; align-items:flex-end; justify-content:space-between; gap:6mm; border-bottom:.9mm solid #FF8A1F; padding-bottom:2.5mm; margin:0 0 3mm; break-inside:avoid; }
@@ -2142,6 +2151,7 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
         </label>
         <button class="btn btn-ghost btn-sm" id="btn-mobile-preview" onclick="toggleMobilePreview()">Visualizar como celular</button>
         <span class="hint" id="cross-layout-hint" style="margin:0; flex:1 1 100%;"></span>
+        <span class="hint" style="margin:0; flex:1 1 100%;"><b>Expedição:</b> loja que ainda está em tela na Expedição aparece como <b>Loja em Doca</b>; loja que saiu da tela (carga finalizada) aparece como <b>Loja Carregada</b> com o turno. Loja sem lançamento hoje na Expedição fica sem marcação. Vale na tela e nos 3 layouts de impressão.</span>
       </div>
       <div class="table-scroll">
         <table>
@@ -6582,6 +6592,43 @@ function renderCrossPendencias(){
   document.getElementById('st-cross-pend-count').textContent = pendencias.length;
 }
 
+/* ---- Status da loja na Expedição (página "Status Expedição") ----
+   "Em tela" na Expedição = carga ainda sem volume lançado  → Loja em Doca
+   saiu da tela (volume lançado = carga finalizada)         → Loja Carregada + turno em que foi carregada
+   Loja sem nenhum lançamento hoje na Expedição: sem marcação. Lê os dados que a Expedição já sincroniza (mesmo localStorage/nuvem). */
+const EXP_KEY_ST = 'status-expedicao-v1';
+let expStCache = { raw:null, dias:'', map:{} };
+function expChaveLoja(t){ const m = String(t == null ? '' : t).match(/(\d+)/); return m ? String(parseInt(m[1], 10)) : String(t || '').trim().toUpperCase(); }
+function expDiasConsiderados(){
+  const hoje = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);   // T3 passa da meia-noite: vale o dia operacional e o dia do calendário
+  const op = diaOperacional();
+  return op === hoje ? [op] : [op, hoje];
+}
+function expStatusLojas(){
+  let raw = ''; try{ raw = localStorage.getItem(EXP_KEY_ST) || ''; }catch(e){}
+  const dias = expDiasConsiderados(), sig = dias.join(',');
+  if(expStCache.raw === raw && expStCache.dias === sig) return expStCache.map;
+  const map = {};
+  try{
+    const o = JSON.parse(raw || 'null'), days = (o && o.days) || {};
+    dias.forEach(d => (days[d] || []).forEach(l => {
+      const k = expChaveLoja(l && l.loja); if(!k) return;
+      const e = map[k] || (map[k] = { doca:false, turnos:[] });
+      if(l.vol == null) e.doca = true;
+      else if(l.turno && e.turnos.indexOf(l.turno) < 0) e.turnos.push(l.turno);
+    }));
+  }catch(e){}
+  expStCache = { raw, dias: sig, map };
+  return map;
+}
+function expStatusDaLoja(destino){
+  const e = expStatusLojas()[expChaveLoja(lojaImpressa(destino))];
+  if(!e) return null;
+  if(e.doca) return { cod:'doca', txt:'Loja em Doca' };
+  return { cod:'carr', txt:'Loja Carregada' + (e.turnos.length ? ' · ' + e.turnos.slice().sort().join('/') : '') };
+}
+function relBadgeSt(st){ return st ? `<span class="rel-exp ${st.cod}">${escapeHtml(st.txt)}</span>` : ''; }
+
 function renderCrossRelatorio(){
   const canPrint = PERFIS_DISTRIBUICAO.includes(currentUser.role);
   const tbody = document.getElementById('tbody-cross-relatorio');
@@ -6608,7 +6655,7 @@ function renderCrossRelatorio(){
       lojaAtual = k;
       const g = document.createElement('tr');
       g.className = 'grp-loja';
-      g.innerHTML = `<td class="mc-show" colspan="10">${escapeHtml(k)} — ${contLoja[k]} item(ns) · Qtd ${fmtInt(qtdLoja[k])}</td>`;
+      g.innerHTML = `<td class="mc-show" colspan="10">${escapeHtml(k)} — ${contLoja[k]} item(ns) · Qtd ${fmtInt(qtdLoja[k])}${relBadgeSt(expStatusDaLoja(r.destino))}</td>`;
       tbody.appendChild(g);
     }
     const tr = document.createElement('tr');
@@ -6706,7 +6753,7 @@ function relHtmlClassico(d){
     const k = lojaImpressa(r.destino);
     if(k !== lojaAtual){
       lojaAtual = k;
-      corpo += `<tr class="cp-grp"><td colspan="10">${escapeHtml(k)} — ${d.contLoja[k]} item(ns) · Qtd ${fmtInt(d.qtdLoja[k])}</td></tr>`;
+      corpo += `<tr class="cp-grp"><td colspan="10">${escapeHtml(k)} — ${d.contLoja[k]} item(ns) · Qtd ${fmtInt(d.qtdLoja[k])}${d.stLoja[k] ? ' · ' + escapeHtml(d.stLoja[k].txt) : ''}</td></tr>`;
     }
     corpo += `<tr>
       <td>${escapeHtml(r.master)}</td>
@@ -6754,7 +6801,7 @@ function relHtmlExecutivo(d){
     const k = lojaImpressa(r.destino);
     if(k !== lojaAtual){
       lojaAtual = k; z = 0;
-      corpo += `<tr class="cx-grp"><td colspan="10">${escapeHtml(sepNomeLoja(k))}<span>${d.contLoja[k]} item(ns) · Qtd ${fmtInt(d.qtdLoja[k])} un.</span></td></tr>`;
+      corpo += `<tr class="cx-grp"><td colspan="10">${escapeHtml(sepNomeLoja(k))}<span>${d.stLoja[k] ? `<em class="cx-st ${d.stLoja[k].cod}">${escapeHtml(d.stLoja[k].txt)}</em>` : ''}${d.contLoja[k]} item(ns) · Qtd ${fmtInt(d.qtdLoja[k])} un.</span></td></tr>`;
     }
     corpo += `<tr class="${(z++ % 2) ? 'cx-z' : ''}">
       <td>${escapeHtml(r.master)}</td>
@@ -6811,7 +6858,7 @@ function relHtmlConferencia(d){
   const blocos = grupos.map(g => `
     <table class="cv-t">${colg}
       <thead>
-        <tr class="cv-lj"><th colspan="7"><b>${escapeHtml(sepNomeLoja(g.k))}</b><span>${g.itens.length} item(ns) · Qtd ${fmtInt(d.qtdLoja[g.k])} un.</span></th></tr>
+        <tr class="cv-lj"><th colspan="7"><b>${escapeHtml(sepNomeLoja(g.k))}</b><span>${d.stLoja[g.k] ? `<em class="cv-st ${d.stLoja[g.k].cod}">${escapeHtml(d.stLoja[g.k].txt)}</em>` : ''}${g.itens.length} item(ns) · Qtd ${fmtInt(d.qtdLoja[g.k])} un.</span></th></tr>
         <tr class="cv-ch"><th class="cv-ck">Conf.</th><th>Cód</th><th>Descrição</th><th>Emb.</th><th class="cv-n">Qtd</th><th>Carga</th><th>Master</th></tr>
       </thead>
       <tbody>${g.itens.map((r, i) => `<tr class="${(i % 2) ? 'cv-z' : ''}">
@@ -6866,6 +6913,7 @@ function imprimirRelatorioCross(){
   const d = {
     itens, contLoja, qtdLoja, porCarga, ordemCarga,
     lojas: Object.keys(contLoja),
+    stLoja: Object.keys(contLoja).reduce((o, k) => { o[k] = expStatusDaLoja(k); return o; }, {}),
     totalQtd: itens.reduce((s, r) => s + Number(r.qtd || 0), 0),
     curto, hora: String(dt.getHours()).padStart(2,'0') + ':' + String(dt.getMinutes()).padStart(2,'0'),
     turno: (currentUser.turno && TURNOS.includes(currentUser.turno)) ? currentUser.turno : turnoPorHorario(),
@@ -13469,7 +13517,16 @@ function expFecharSetor(){
   document.body.style.overflow = '';
 }
 /* chegou dado novo da nuvem: recarrega a página da Expedição (sem interromper quem está digitando) */
+let expStTimer = 0;
+function expStatusAtualizado(){   // a Expedição mudou: refaz o Relatório (Loja em Doca / Loja Carregada) sem recarregar a página
+  clearTimeout(expStTimer);
+  expStTimer = setTimeout(() => {
+    try{ if(typeof currentUser !== 'undefined' && currentUser && typeof renderCrossRelatorio === 'function' && document.getElementById('tbody-cross-relatorio')) renderCrossRelatorio(); }catch(e){}
+  }, 500);
+}
+window.addEventListener('storage', e => { if(e.key === 'status-expedicao-v1') expStatusAtualizado(); });
 window.expNuvemChegou = function(){
+  expStatusAtualizado();
   const fr = document.getElementById('exp-frame');
   if(!fr || !fr.dataset.ok || !fr.contentWindow) return;
   const tenta = () => {

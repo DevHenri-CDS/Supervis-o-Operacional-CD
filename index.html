@@ -950,6 +950,76 @@ body.uf-aberto #cam-float{ display:none !important; }
     #cross-print-area tfoot td{ background:#eee !important; font-weight:700; border-top:2px solid #000; text-align:center; }
   }
 
+
+  /* ---------- IMPRESSÃO: LAYOUTS NOVOS DO RELATÓRIO MONTADO (Executivo · Conferência por loja) ---------- */
+  @media print{
+    #cross-print-area[data-layout="exec"], #cross-print-area[data-layout="conf"]{ text-align:left; font-family:Arial,Helvetica,sans-serif; color:#111; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    #cross-print-area[data-layout="exec"] *, #cross-print-area[data-layout="conf"] *{ box-sizing:border-box; }
+
+    /* ===== EXECUTIVO (paisagem) ===== */
+    #cross-print-area[data-layout="exec"] .cx-band{ display:flex; align-items:stretch; background:#000 !important; color:#fff; border-radius:2mm 2mm 0 0; overflow:hidden; break-inside:avoid; }
+    #cross-print-area[data-layout="exec"] .cx-tt{ flex:1; padding:4mm 5mm; }
+    #cross-print-area[data-layout="exec"] .cx-tt small{ display:block; font-size:7.5px; letter-spacing:.22em; color:#FF8A1F !important; font-weight:700; }
+    #cross-print-area[data-layout="exec"] .cx-tt h1{ margin:1.2mm 0 0; font-size:20px; letter-spacing:.03em; color:#fff !important; text-align:left; }
+    #cross-print-area[data-layout="exec"] .cx-info{ padding:4mm 5mm; text-align:right; font-size:9px; line-height:1.55; border-left:1px solid #444; color:#ddd !important; }
+    #cross-print-area[data-layout="exec"] .cx-info b{ color:#FF8A1F !important; }
+    #cross-print-area[data-layout="exec"] .cx-stripe{ height:2mm; background:#FF8A1F !important; margin:0 0 3mm; }
+    #cross-print-area[data-layout="exec"] .cx-kpis{ display:grid; grid-template-columns:repeat(4,1fr); gap:3mm; margin:0 0 3mm; break-inside:avoid; }
+    #cross-print-area[data-layout="exec"] .cx-kpi{ border:1px solid #cfcfcf; border-left:1.2mm solid #FF8A1F; border-radius:1.5mm; padding:2mm 3mm; }
+    #cross-print-area[data-layout="exec"] .cx-kpi b{ display:block; font-size:18px; line-height:1.1; color:#000; }
+    #cross-print-area[data-layout="exec"] .cx-kpi span{ font-size:7px; letter-spacing:.12em; text-transform:uppercase; color:#555; font-weight:700; }
+    #cross-print-area[data-layout="exec"] .cx-est{ margin:0 0 3mm; padding:1.6mm 3mm; background:#FFF1E0 !important; border-left:1.2mm solid #FF6A00; font-size:9px; font-weight:700; break-inside:avoid; }
+    #cross-print-area[data-layout="exec"] .cx-sec{ margin:0 0 1.5mm; font-size:7.5px; letter-spacing:.16em; text-transform:uppercase; font-weight:700; color:#555; }
+    #cross-print-area[data-layout="exec"] .cx-chips{ display:grid; gap:2mm; margin:0 0 4mm; }
+    #cross-print-area[data-layout="exec"] .cx-chip{ border:1px solid #d6d6d6; border-radius:1.5mm; padding:1.6mm 2.2mm; break-inside:avoid; }
+    #cross-print-area[data-layout="exec"] .cx-chip-t{ display:flex; justify-content:space-between; gap:2mm; font-size:9.5px; }
+    #cross-print-area[data-layout="exec"] .cx-chip-t b{ color:#000; }
+    #cross-print-area[data-layout="exec"] .cx-chip-t i{ font-style:normal; font-weight:700; color:#C24E00 !important; }
+    #cross-print-area[data-layout="exec"] .cx-chip-f{ font-size:7.5px; color:#555; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin:.4mm 0 1.2mm; }
+    #cross-print-area[data-layout="exec"] .cx-bar{ display:block; height:1.3mm; background:#ececec !important; border-radius:1mm; overflow:hidden; }
+    #cross-print-area[data-layout="exec"] .cx-bar u{ display:block; height:100%; background:#FF8A1F !important; text-decoration:none; }
+    #cross-print-area[data-layout="exec"] table{ width:100%; border-collapse:collapse; table-layout:fixed; font-size:8.5px; }
+    #cross-print-area[data-layout="exec"] th{ background:#000 !important; color:#FF8A1F !important; border:0; border-bottom:.6mm solid #FF8A1F; padding:2mm 1.6mm; text-align:left; font-size:7.2px; letter-spacing:.07em; text-transform:uppercase; white-space:nowrap; overflow:hidden; }
+    #cross-print-area[data-layout="exec"] td{ border:0; border-bottom:.3mm solid #e2e2e2; padding:1.1mm 1.6mm; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:transparent !important; line-height:1.3; color:#111; }
+    #cross-print-area[data-layout="exec"] tr.cx-z td{ background:#F5F5F5 !important; }
+    #cross-print-area[data-layout="exec"] td.cx-n, #cross-print-area[data-layout="exec"] th.cx-n{ text-align:right; font-weight:700; }
+    #cross-print-area[data-layout="exec"] td.cx-w{ white-space:normal; }
+    #cross-print-area[data-layout="exec"] tr.cx-grp td{ background:#FFE3C2 !important; border-left:1.2mm solid #FF6A00; border-bottom:.3mm solid #FF8A1F; font-weight:700; font-size:9px; text-transform:uppercase; padding:1.5mm 2mm; letter-spacing:.03em; }
+    #cross-print-area[data-layout="exec"] tr.cx-grp td span{ float:right; text-transform:none; font-weight:700; color:#7a3500; }
+    #cross-print-area[data-layout="exec"] tfoot td{ background:#000 !important; color:#fff !important; font-weight:700; border:0; padding:2mm 1.6mm; font-size:9px; }
+    #cross-print-area[data-layout="exec"] tfoot td.cx-n{ color:#FF8A1F !important; }
+
+    /* ===== CONFERÊNCIA POR LOJA (retrato) ===== */
+    #cross-print-area[data-layout="conf"] .cv-head{ display:flex; align-items:flex-end; justify-content:space-between; gap:6mm; border-bottom:.9mm solid #FF8A1F; padding-bottom:2.5mm; margin:0 0 3mm; break-inside:avoid; }
+    #cross-print-area[data-layout="conf"] .cv-head small{ display:block; font-size:7.5px; letter-spacing:.2em; color:#C24E00 !important; font-weight:700; }
+    #cross-print-area[data-layout="conf"] .cv-head h1{ margin:.8mm 0 0; font-size:19px; letter-spacing:.02em; color:#000; text-align:left; }
+    #cross-print-area[data-layout="conf"] .cv-meta{ text-align:right; font-size:9px; line-height:1.55; color:#222; }
+    #cross-print-area[data-layout="conf"] .cv-meta b{ color:#000; }
+    #cross-print-area[data-layout="conf"] .cv-est{ margin:0 0 3mm; padding:1.5mm 3mm; background:#FFF1E0 !important; border-left:1.2mm solid #FF6A00; font-size:9px; font-weight:700; break-inside:avoid; }
+    #cross-print-area[data-layout="conf"] .cv-kpis{ display:flex; gap:3mm; margin:0 0 3mm; break-inside:avoid; }
+    #cross-print-area[data-layout="conf"] .cv-kpi{ flex:1; border:1px solid #cfcfcf; border-radius:1.5mm; padding:1.6mm 3mm; text-align:center; }
+    #cross-print-area[data-layout="conf"] .cv-kpi b{ display:block; font-size:15px; line-height:1.1; }
+    #cross-print-area[data-layout="conf"] .cv-kpi span{ font-size:6.8px; letter-spacing:.12em; text-transform:uppercase; color:#555; font-weight:700; }
+    #cross-print-area[data-layout="conf"] table{ width:100%; border-collapse:collapse; table-layout:fixed; font-size:8.6px; }
+    #cross-print-area[data-layout="conf"] th, #cross-print-area[data-layout="conf"] td{ border:0; border-bottom:.3mm solid #d9d9d9; padding:1.2mm 1.6mm; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:transparent !important; line-height:1.3; color:#111; }
+    #cross-print-area[data-layout="conf"] table.cv-res{ margin:0 0 4mm; break-inside:avoid; }
+    #cross-print-area[data-layout="conf"] table.cv-res th{ background:#EDEDED !important; font-size:7px; letter-spacing:.08em; text-transform:uppercase; border-bottom:.5mm solid #000; }
+    #cross-print-area[data-layout="conf"] table.cv-t{ margin:0 0 4.5mm; }
+    #cross-print-area[data-layout="conf"] tr.cv-lj th{ background:#000 !important; color:#fff !important; border:0; padding:2mm 2.4mm; font-size:11px; letter-spacing:.04em; text-transform:uppercase; }
+    #cross-print-area[data-layout="conf"] tr.cv-lj th b{ color:#FF8A1F !important; font-size:13px; margin-right:2mm; }
+    #cross-print-area[data-layout="conf"] tr.cv-lj th span{ float:right; font-size:8.5px; font-weight:700; color:#fff !important; text-transform:none; letter-spacing:0; padding-top:.6mm; }
+    #cross-print-area[data-layout="conf"] tr.cv-ch th{ background:#FFE3C2 !important; color:#000 !important; border-bottom:.5mm solid #FF6A00; font-size:7px; letter-spacing:.08em; text-transform:uppercase; padding:1.1mm 1.6mm; }
+    #cross-print-area[data-layout="conf"] td.cv-n, #cross-print-area[data-layout="conf"] th.cv-n{ text-align:right; font-weight:700; }
+    #cross-print-area[data-layout="conf"] td.cv-ck, #cross-print-area[data-layout="conf"] th.cv-ck{ text-align:center; }
+    #cross-print-area[data-layout="conf"] .cv-box{ display:inline-block; width:3.4mm; height:3.4mm; border:.35mm solid #000; border-radius:.6mm; vertical-align:middle; background:#fff !important; }
+    #cross-print-area[data-layout="conf"] tr.cv-z td{ background:#F6F6F6 !important; }
+    #cross-print-area[data-layout="conf"] td.cv-w{ white-space:normal; }
+    #cross-print-area[data-layout="conf"] tfoot td{ border-top:.5mm solid #000; border-bottom:0; font-weight:700; background:#EDEDED !important; }
+    #cross-print-area[data-layout="conf"] .cv-ass{ display:flex; gap:8mm; margin-top:7mm; break-inside:avoid; }
+    #cross-print-area[data-layout="conf"] .cv-ass div{ flex:1; border-top:.35mm solid #000; padding-top:1.2mm; font-size:8px; color:#333; text-align:center; }
+    #cross-print-area[data-layout="conf"] .cv-tot{ margin:2mm 0 0; text-align:right; font-size:10px; font-weight:700; break-inside:avoid; }
+  }
+
   /* ---------- % DO RELATÓRIO NA DISTRIBUIÇÃO + RELATÓRIO DA CARGA (impressão) ---------- */
   .rel-pct{ display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); background:var(--input-bg); color:var(--text);
     border-radius:999px; padding:3px 11px 3px 8px; font:700 .82rem 'Oswald',sans-serif; letter-spacing:.02em; cursor:var(--cur-ptr); white-space:nowrap; transition:filter .12s, transform .12s; }
@@ -2063,8 +2133,15 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
         <label class="cross-est-lb">Estação (Programação CD Secos)
           <select class="cross-est-sel" onchange="crossSetEst(this.value)" title="Mostra só as lojas da estação escolhida"></select>
         </label>
+        <label class="cross-est-lb">Layout de impressão
+          <select class="cross-est-sel" id="cross-layout-sel" onchange="crossSetLayout(this.value)" title="Escolha o modelo do relatório impresso">
+            <option value="classico">1 · Clássico (atual)</option>
+            <option value="executivo">2 · Executivo</option>
+            <option value="conferencia">3 · Conferência por loja</option>
+          </select>
+        </label>
         <button class="btn btn-ghost btn-sm" id="btn-mobile-preview" onclick="toggleMobilePreview()">Visualizar como celular</button>
-        <span class="hint" style="margin:0; flex:1 1 100%;">Sai impresso em paisagem, frente e verso, agrupado por loja. Na janela de impressão, escolha a impressora <b>1030-SUOP-001</b> (porta IP_10.30.2.235) e marque <b>Imprimir em ambos os lados</b> (virar pela borda curta).</span>
+        <span class="hint" id="cross-layout-hint" style="margin:0; flex:1 1 100%;"></span>
       </div>
       <div class="table-scroll">
         <table>
@@ -6596,6 +6673,179 @@ function lojaImpressa(d){
   if(!k) return 'SEM DESTINO';
   return /^\d{3}$/.test(k) ? k.slice(-2) : k;
 }
+/* ---- Layouts de impressão do Relatório Montado: 1 Clássico (o de sempre) · 2 Executivo · 3 Conferência por loja ---- */
+const CROSS_IMPRESSORA = 'Na janela de impressão, escolha a impressora <b>1030-SUOP-001</b> (porta IP_10.30.2.235) e marque <b>Imprimir em ambos os lados</b>';
+const CROSS_LAYOUTS = {
+  classico:    { nome:'Clássico',             page:'A4 landscape', margem:'7mm',
+                 hint:'<b>Clássico:</b> sai impresso em paisagem, frente e verso, agrupado por loja. ' + CROSS_IMPRESSORA + ' (virar pela borda curta).' },
+  executivo:   { nome:'Executivo',            page:'A4 landscape', margem:'8mm 8mm 13mm 8mm',
+                 hint:'<b>Executivo:</b> paisagem · faixa de título, indicadores, resumo por carga com barras e tabela zebrada agrupada por loja, com página X de Y. ' + CROSS_IMPRESSORA + ' (virar pela borda curta).' },
+  conferencia: { nome:'Conferência por loja', page:'A4 portrait',  margem:'8mm 8mm 13mm 8mm',
+                 hint:'<b>Conferência por loja:</b> retrato · um bloco por loja com quadradinho de conferência (☐), subtotal e campos de assinatura. ' + CROSS_IMPRESSORA + ' (virar pela borda longa).' }
+};
+let crossLayout = 'classico';
+try{ const v = localStorage.getItem('crossLayoutImp'); if(CROSS_LAYOUTS[v]) crossLayout = v; }catch(e){}
+function crossLayoutHint(){
+  const sel = document.getElementById('cross-layout-sel'); if(sel && sel.value !== crossLayout) sel.value = crossLayout;
+  const h = document.getElementById('cross-layout-hint'); if(h) h.innerHTML = CROSS_LAYOUTS[crossLayout].hint;
+}
+function crossSetLayout(v){
+  if(!CROSS_LAYOUTS[v]) return;
+  crossLayout = v;
+  try{ localStorage.setItem('crossLayoutImp', v); }catch(e){}
+  crossLayoutHint();
+}
+crossLayoutHint();
+
+function relHtmlClassico(d){
+  const larg = [8, 6, 7, 27, 6, 5, 7, 22, 7, 5];
+  const cab = ['Master','Destino','Cód','Descrição','Embalagem','Qtd','Carga','Fornecedor','Recebimento','Aging'];
+  let corpo = '';
+  let lojaAtual = null;
+  d.itens.forEach(r => {
+    const k = lojaImpressa(r.destino);
+    if(k !== lojaAtual){
+      lojaAtual = k;
+      corpo += `<tr class="cp-grp"><td colspan="10">${escapeHtml(k)} — ${d.contLoja[k]} item(ns) · Qtd ${fmtInt(d.qtdLoja[k])}</td></tr>`;
+    }
+    corpo += `<tr>
+      <td>${escapeHtml(r.master)}</td>
+      <td>${escapeHtml(lojaImpressa(r.destino) === 'SEM DESTINO' ? r.destino : lojaImpressa(r.destino))}</td>
+      <td>${escapeHtml(r.cod)}</td>
+      <td>${escapeHtml(r.descricao)}</td>
+      <td>${escapeHtml(r.embalagem || r.embl || '')}</td>
+      <td class="cp-n">${fmtInt(r.qtd)}</td>
+      <td>${escapeHtml(r.carga)}</td>
+      <td>${escapeHtml(r.fornecedor)}</td>
+      <td>${escapeHtml(r.recebimento || '')}</td>
+      <td>${escapeHtml(agingLabel(r))}</td>
+    </tr>`;
+  });
+  const linhaEst = d.estF
+    ? `<div class="cp-meta">Estação ${Number(crossEstSel) + 1}${d.estF.produtivo ? ' · ' + escapeHtml(d.estF.produtivo) : ''} · lojas: ${escapeHtml((d.estF.lojas || []).map(sepNomeLoja).join(', '))}</div>`
+    : '';
+  const linhasCargas = d.ordemCarga.map(c =>
+    `<div class="cp-carga">Cargas: ${escapeHtml(c)} - ${escapeHtml(d.porCarga[c].forn)} - ${fmtInt(d.porCarga[c].vol)}u</div>`).join('');
+  return `
+    <div class="cp-head">
+      <h1>RELATÓRIO CD SECOS - MONTADO</h1>
+      <div class="cp-cargas">${linhasCargas}</div>
+      <div class="cp-meta">Turno: <b>${escapeHtml(d.turno)}</b> · Associado: <b>${escapeHtml(d.nome)}</b></div>
+      ${linhaEst}
+      <div class="cp-meta">${d.curto} · ${d.hora} · ${d.lojas.length} loja(s) · ${d.itens.length} item(ns) · ${fmtInt(d.totalQtd)} un.</div>
+    </div>
+    <table>
+      <colgroup>${larg.map(w => `<col style="width:${w}%">`).join('')}</colgroup>
+      <thead><tr>${cab.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+      <tbody>${corpo}</tbody>
+      <tfoot><tr><td colspan="5">TOTAL</td><td class="cp-n">${fmtInt(d.totalQtd)}</td><td colspan="4"></td></tr></tfoot>
+    </table>`;
+}
+
+function relEstTexto(d){
+  return d.estF ? `Estação ${Number(crossEstSel) + 1}${d.estF.produtivo ? ' · ' + escapeHtml(d.estF.produtivo) : ''} · lojas: ${escapeHtml((d.estF.lojas || []).map(sepNomeLoja).join(', '))}` : '';
+}
+
+function relHtmlExecutivo(d){
+  const larg = [7, 6, 7, 28, 6, 6, 7, 21, 7, 5];
+  const cab = [['Master',''],['Destino',''],['Cód',''],['Descrição',''],['Emb.',''],['Qtd','cx-n'],['Carga',''],['Fornecedor',''],['Receb.',''],['Aging','']];
+  let corpo = '', lojaAtual = null, z = 0;
+  d.itens.forEach(r => {
+    const k = lojaImpressa(r.destino);
+    if(k !== lojaAtual){
+      lojaAtual = k; z = 0;
+      corpo += `<tr class="cx-grp"><td colspan="10">${escapeHtml(sepNomeLoja(k))}<span>${d.contLoja[k]} item(ns) · Qtd ${fmtInt(d.qtdLoja[k])} un.</span></td></tr>`;
+    }
+    corpo += `<tr class="${(z++ % 2) ? 'cx-z' : ''}">
+      <td>${escapeHtml(r.master)}</td>
+      <td>${escapeHtml(k === 'SEM DESTINO' ? r.destino : k)}</td>
+      <td>${escapeHtml(r.cod)}</td>
+      <td class="cx-w">${escapeHtml(r.descricao)}</td>
+      <td>${escapeHtml(r.embalagem || r.embl || '')}</td>
+      <td class="cx-n">${fmtInt(r.qtd)}</td>
+      <td>${escapeHtml(r.carga)}</td>
+      <td>${escapeHtml(r.fornecedor)}</td>
+      <td>${escapeHtml(r.recebimento || '')}</td>
+      <td>${escapeHtml(agingLabel(r))}</td>
+    </tr>`;
+  });
+  const n = d.ordemCarga.length;
+  const chips = d.ordemCarga.map(c => {
+    const o = d.porCarga[c];
+    const pct = d.totalQtd ? Math.max(2, Math.round(o.vol / d.totalQtd * 100)) : 0;
+    return `<div class="cx-chip"><div class="cx-chip-t"><b>Carga ${escapeHtml(c)}</b><i>${fmtInt(o.vol)} u</i></div><div class="cx-chip-f">${escapeHtml(o.forn || '—')}</div><span class="cx-bar"><u style="width:${pct}%"></u></span></div>`;
+  }).join('');
+  const est = relEstTexto(d);
+  return `
+    <div class="cx-band">
+      <div class="cx-tt"><small>SUPERVISÃO OPERACIONAL · CD SECOS</small><h1>RELATÓRIO MONTADO — CROSS</h1></div>
+      <div class="cx-info">${d.curto} · ${d.hora}<br>Turno <b>${escapeHtml(d.turno)}</b><br>Associado <b>${escapeHtml(d.nome)}</b></div>
+    </div>
+    <div class="cx-stripe"></div>
+    <div class="cx-kpis">
+      <div class="cx-kpi"><b>${d.lojas.length}</b><span>Lojas</span></div>
+      <div class="cx-kpi"><b>${d.itens.length}</b><span>Itens</span></div>
+      <div class="cx-kpi"><b>${fmtInt(d.totalQtd)}</b><span>Unidades</span></div>
+      <div class="cx-kpi"><b>${n}</b><span>Cargas</span></div>
+    </div>
+    ${est ? `<div class="cx-est">${est}</div>` : ''}
+    <div class="cx-sec">Resumo por carga</div>
+    <div class="cx-chips" style="grid-template-columns:repeat(${n > 12 ? 6 : 4}, 1fr);">${chips}</div>
+    <table>
+      <colgroup>${larg.map(w => `<col style="width:${w}%">`).join('')}</colgroup>
+      <thead><tr>${cab.map(c => `<th class="${c[1]}">${c[0]}</th>`).join('')}</tr></thead>
+      <tbody>${corpo}</tbody>
+      <tfoot><tr><td colspan="5">TOTAL GERAL · ${d.lojas.length} loja(s) · ${d.itens.length} item(ns)</td><td class="cx-n">${fmtInt(d.totalQtd)}</td><td colspan="4"></td></tr></tfoot>
+    </table>`;
+}
+
+function relHtmlConferencia(d){
+  const grupos = []; let atual = null;
+  d.itens.forEach(r => {
+    const k = lojaImpressa(r.destino);
+    if(!atual || atual.k !== k){ atual = { k, itens: [] }; grupos.push(atual); }
+    atual.itens.push(r);
+  });
+  const larg = [7, 11, 38, 9, 8, 12, 15];
+  const colg = `<colgroup>${larg.map(w => `<col style="width:${w}%">`).join('')}</colgroup>`;
+  const blocos = grupos.map(g => `
+    <table class="cv-t">${colg}
+      <thead>
+        <tr class="cv-lj"><th colspan="7"><b>${escapeHtml(sepNomeLoja(g.k))}</b><span>${g.itens.length} item(ns) · Qtd ${fmtInt(d.qtdLoja[g.k])} un.</span></th></tr>
+        <tr class="cv-ch"><th class="cv-ck">Conf.</th><th>Cód</th><th>Descrição</th><th>Emb.</th><th class="cv-n">Qtd</th><th>Carga</th><th>Master</th></tr>
+      </thead>
+      <tbody>${g.itens.map((r, i) => `<tr class="${(i % 2) ? 'cv-z' : ''}">
+        <td class="cv-ck"><span class="cv-box"></span></td>
+        <td>${escapeHtml(r.cod)}</td>
+        <td class="cv-w">${escapeHtml(r.descricao)}</td>
+        <td>${escapeHtml(r.embalagem || r.embl || '')}</td>
+        <td class="cv-n">${fmtInt(r.qtd)}</td>
+        <td>${escapeHtml(r.carga)}</td>
+        <td>${escapeHtml(r.master)}</td>
+      </tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="4">Subtotal · ${escapeHtml(sepNomeLoja(g.k))}</td><td class="cv-n">${fmtInt(d.qtdLoja[g.k])}</td><td colspan="2"></td></tr></tfoot>
+    </table>`).join('');
+  const resumo = d.ordemCarga.map(c => `<tr><td>${escapeHtml(c)}</td><td>${escapeHtml(d.porCarga[c].forn)}</td><td class="cv-n">${fmtInt(d.porCarga[c].vol)} u</td></tr>`).join('');
+  const est = relEstTexto(d);
+  return `
+    <div class="cv-head">
+      <div><small>SUPERVISÃO OPERACIONAL · CD SECOS</small><h1>CONFERÊNCIA POR LOJA</h1></div>
+      <div class="cv-meta">${d.curto} · ${d.hora}<br>Turno: <b>${escapeHtml(d.turno)}</b><br>Associado: <b>${escapeHtml(d.nome)}</b></div>
+    </div>
+    ${est ? `<div class="cv-est">${est}</div>` : ''}
+    <div class="cv-kpis">
+      <div class="cv-kpi"><b>${d.lojas.length}</b><span>Lojas</span></div>
+      <div class="cv-kpi"><b>${d.itens.length}</b><span>Itens</span></div>
+      <div class="cv-kpi"><b>${fmtInt(d.totalQtd)}</b><span>Unidades</span></div>
+      <div class="cv-kpi"><b>${d.ordemCarga.length}</b><span>Cargas</span></div>
+    </div>
+    <table class="cv-res"><colgroup><col style="width:18%"><col style="width:62%"><col style="width:20%"></colgroup>
+      <thead><tr><th>Carga</th><th>Fornecedor</th><th class="cv-n">Volume</th></tr></thead><tbody>${resumo}</tbody></table>
+    ${blocos}
+    <div class="cv-tot">TOTAL GERAL: ${fmtInt(d.totalQtd)} un. · ${d.lojas.length} loja(s)</div>
+    <div class="cv-ass"><div>Separado por</div><div>Conferido por</div><div>Data / hora</div></div>`;
+}
+
 function imprimirRelatorioCross(){
   if(!currentUser) return;
   const itens = computeRelatorioCross();
@@ -6611,67 +6861,39 @@ function imprimirRelatorioCross(){
     if(!porCarga[r.carga]){ porCarga[r.carga] = { forn: r.fornecedor || '', vol: 0 }; ordemCarga.push(r.carga); }
     porCarga[r.carga].vol += Number(r.qtd || 0);
   });
-
-  const larg = [8, 6, 7, 27, 6, 5, 7, 22, 7, 5];
-  const cab = ['Master','Destino','Cód','Descrição','Embalagem','Qtd','Carga','Fornecedor','Recebimento','Aging'];
-  let corpo = '';
-  let lojaAtual = null;
-  itens.forEach(r => {
-    const k = lojaImpressa(r.destino);
-    if(k !== lojaAtual){
-      lojaAtual = k;
-      corpo += `<tr class="cp-grp"><td colspan="10">${escapeHtml(k)} — ${contLoja[k]} item(ns) · Qtd ${fmtInt(qtdLoja[k])}</td></tr>`;
-    }
-    corpo += `<tr>
-      <td>${escapeHtml(r.master)}</td>
-      <td>${escapeHtml(lojaImpressa(r.destino) === 'SEM DESTINO' ? r.destino : lojaImpressa(r.destino))}</td>
-      <td>${escapeHtml(r.cod)}</td>
-      <td>${escapeHtml(r.descricao)}</td>
-      <td>${escapeHtml(r.embalagem || r.embl || '')}</td>
-      <td class="cp-n">${fmtInt(r.qtd)}</td>
-      <td>${escapeHtml(r.carga)}</td>
-      <td>${escapeHtml(r.fornecedor)}</td>
-      <td>${escapeHtml(r.recebimento || '')}</td>
-      <td>${escapeHtml(agingLabel(r))}</td>
-    </tr>`;
-  });
-  const totalQtd = itens.reduce((s, r) => s + Number(r.qtd || 0), 0);
-  const lojas = Object.keys(contLoja);
   const { curto } = todayLabel();
-  const d = new Date();
-  const hora = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
-  const turno = (currentUser.turno && TURNOS.includes(currentUser.turno)) ? currentUser.turno : turnoPorHorario();
-  const estF = crossEstAtual();
-  const linhaEst = estF
-    ? `<div class="cp-meta">Estação ${Number(crossEstSel) + 1}${estF.produtivo ? ' · ' + escapeHtml(estF.produtivo) : ''} · lojas: ${escapeHtml((estF.lojas || []).map(sepNomeLoja).join(', '))}</div>`
-    : '';
-  const linhasCargas = ordemCarga.map(c =>
-    `<div class="cp-carga">Cargas: ${escapeHtml(c)} - ${escapeHtml(porCarga[c].forn)} - ${fmtInt(porCarga[c].vol)}u</div>`).join('');
+  const dt = new Date();
+  const d = {
+    itens, contLoja, qtdLoja, porCarga, ordemCarga,
+    lojas: Object.keys(contLoja),
+    totalQtd: itens.reduce((s, r) => s + Number(r.qtd || 0), 0),
+    curto, hora: String(dt.getHours()).padStart(2,'0') + ':' + String(dt.getMinutes()).padStart(2,'0'),
+    turno: (currentUser.turno && TURNOS.includes(currentUser.turno)) ? currentUser.turno : turnoPorHorario(),
+    nome: currentUser.nome,
+    estF: crossEstAtual()
+  };
 
-  document.getElementById('cross-print-area').innerHTML = `
-    <div class="cp-head">
-      <h1>RELATÓRIO CD SECOS - MONTADO</h1>
-      <div class="cp-cargas">${linhasCargas}</div>
-      <div class="cp-meta">Turno: <b>${escapeHtml(turno)}</b> · Associado: <b>${escapeHtml(currentUser.nome)}</b></div>
-      ${linhaEst}
-      <div class="cp-meta">${curto} · ${hora} · ${lojas.length} loja(s) · ${itens.length} item(ns) · ${fmtInt(totalQtd)} un.</div>
-    </div>
-    <table>
-      <colgroup>${larg.map(w => `<col style="width:${w}%">`).join('')}</colgroup>
-      <thead><tr>${cab.map(c => `<th>${c}</th>`).join('')}</tr></thead>
-      <tbody>${corpo}</tbody>
-      <tfoot><tr><td colspan="5">TOTAL</td><td class="cp-n">${fmtInt(totalQtd)}</td><td colspan="4"></td></tr></tfoot>
-    </table>`;
+  const lay = CROSS_LAYOUTS[crossLayout] ? crossLayout : 'classico';
+  const cfg = CROSS_LAYOUTS[lay];
+  const area = document.getElementById('cross-print-area');
+  area.setAttribute('data-layout', lay === 'executivo' ? 'exec' : (lay === 'conferencia' ? 'conf' : 'classico'));
+  area.innerHTML = lay === 'executivo' ? relHtmlExecutivo(d) : (lay === 'conferencia' ? relHtmlConferencia(d) : relHtmlClassico(d));
 
   const velho = document.getElementById('pp-page-style');
   if(velho) velho.remove();
   const st = document.createElement('style');
   st.id = 'pp-page-style';
-  st.textContent = '@page{ size:A4 landscape; margin:7mm; }';
+  let css = '@page{ size:' + cfg.page + '; margin:' + cfg.margem + ';';
+  if(lay !== 'classico'){   // rodapé com identificação e "Página X de Y" (margem da página; navegadores sem suporte simplesmente não mostram)
+    const rod = ('Supervisão Operacional · CD Secos · Relatório montado · ' + d.curto + ' ' + d.hora + ' · ' + d.nome).replace(/["\\\n\r]/g, ' ');
+    css += ' @bottom-left{ content:"' + rod + '"; font:8px Arial,sans-serif; color:#555; }'
+         + ' @bottom-right{ content:"Página " counter(page) " de " counter(pages); font:8px Arial,sans-serif; color:#555; }';
+  }
+  st.textContent = css + ' }';
   document.head.appendChild(st);
 
   document.body.setAttribute('data-print-target', 'cross');
-  showToast('Na janela de impressão, marque "Imprimir em ambos os lados" (frente e verso, borda curta).');
+  showToast('Layout: ' + cfg.nome + '. Na janela de impressão, marque "Imprimir em ambos os lados" (' + (lay === 'conferencia' ? 'borda longa' : 'borda curta') + ').');
   setTimeout(() => window.print(), 350);
 }
 

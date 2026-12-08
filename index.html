@@ -1605,12 +1605,6 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
     </div>
     <div id="tv-topclock"><b id="tv-topclock-h"></b><small id="tv-topclock-d"></small></div>
     <div class="actions">
-      <div class="seg" data-ro-ok title="Encurtamento de bordas: Curtas = mais conteúdo na tela · Largas = mais espaço entre os blocos">
-        <span>Bordas</span>
-        <button type="button" data-b="curtas" onclick="setBordas('curtas')">Curtas</button>
-        <button type="button" data-b="normais" onclick="setBordas('normais')">Normais</button>
-        <button type="button" data-b="largas" onclick="setBordas('largas')">Largas</button>
-      </div>
       <button class="btn btn-ghost btn-sm so-admin" onclick="openAbasModal()" title="Renomear as guias (só Administrador)">✎ Guias</button>
       <button class="btn btn-ghost btn-sm so-admin" onclick="opPreviewToggle()" title="Ver como o Operador enxerga no celular">📱 Ver como Operador</button>
       <span class="tag" id="sync-status">Nuvem: conectando…</span>
@@ -8900,15 +8894,12 @@ async function baixarFotoPiso(){
 
 /* ===================== OPÇÃO "BORDAS" (encurtamento de bordas) ===================== */
 function setBordas(modo){
-  if(['curtas','normais','largas'].indexOf(modo) === -1) modo = 'normais';
+  modo = 'curtas';   // bordas sempre curtas (a opção de escolha foi removida)
   ['curtas','normais','largas'].forEach(m => document.body.classList.toggle('bordas-' + m, m === modo));
   document.querySelectorAll('.seg button[data-b]').forEach(b => b.classList.toggle('on', b.dataset.b === modo));
-  try{ localStorage.setItem('bordasLayout', modo); }catch(e){}
 }
 (function(){
-  let m = 'normais';
-  try{ m = localStorage.getItem('bordasLayout') || 'normais'; }catch(e){}
-  setBordas(m);
+  setBordas('curtas');
   try{ if(localStorage.getItem('dockMin') === '1'){ document.body.classList.add('dock-min'); const t = document.getElementById('dock-toggle'); if(t) t.querySelector('.lb').textContent = '»'; } }catch(e){}
 })();
 

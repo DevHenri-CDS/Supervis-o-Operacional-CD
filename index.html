@@ -2079,6 +2079,7 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
 
   <div id="tab-cross" style="display:none;">
 
+    <div class="cross-duo" id="cross-duo">
     <section class="panel" id="panel-cross-pendencias">
       <div class="panel-header">
         <div class="title-block">
@@ -2164,6 +2165,8 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
         </table>
       </div>
 </section>
+    </div>
+    <!-- fim: PAINEL CARGAS MONTADAS + RELATÓRIO MONTADO lado a lado -->
 
     <section class="panel" id="panel-rank">
       <div class="panel-header">
@@ -6527,7 +6530,11 @@ function renderCrossSegChips(todas){
   const q = crossSegBusca.trim().toLowerCase();
   const lista = todas.filter(p => !q || (String(p.carga) + ' ' + String(p.fornecedor || '')).toLowerCase().includes(q));
   const box = document.getElementById('cross-seg-chips');
-  box.innerHTML = lista.length ? lista.map(p => `<button type="button" class="cs-chip${crossSeg.has(String(p.carga)) ? ' on' : ''}" data-c="${escapeHtml(String(p.carga))}" onclick="crossSegToggle(this.dataset.c)" title="${escapeHtml(String(p.fornecedor || ''))}"><b>${escapeHtml(String(p.carga))}</b><small>${escapeHtml(String(p.fornecedor || ''))}</small></button>`).join('') : '<span class="cs-vazio">Nenhuma carga encontrada.</span>';
+  box.innerHTML = lista.length ? lista.map(p => {
+    const tnr = turnoDistCarga(p.carga), tcl = relClasseTurno(tnr);
+    const tit = String(p.fornecedor || '') + ' · Vol. montado ' + fmtInt(p.montado) + ' · ' + (tnr ? 'Distribuída no ' + tnr.turno + ' (' + fmtDia(tnr.dia) + ')' : 'Não distribuída');
+    return `<button type="button" class="cs-chip ${tcl}${crossSeg.has(String(p.carga)) ? ' on' : ''}" data-c="${escapeHtml(String(p.carga))}" onclick="crossSegToggle(this.dataset.c)" title="${escapeHtml(tit)}"><b>${escapeHtml(String(p.carga))}</b><small>${escapeHtml(String(p.fornecedor || ''))}</small><span class="cs-vol">Vol. montado <em>${fmtInt(p.montado)}</em></span><span class="cs-tn tn-chip ${tcl}">${tnr ? escapeHtml(tnr.turno) : 'Sem turno'}</span></button>`;
+  }).join('') : '<span class="cs-vazio">Nenhuma carga encontrada.</span>';
   const n = document.getElementById('cross-seg-n');
   if(n) n.textContent = crossSeg.size ? crossSeg.size + ' de ' + todas.length + ' segmentada(s)' : 'Todas as ' + todas.length + ' cargas';
 }
@@ -6642,7 +6649,7 @@ function renderCrossRelatorio(){
 
   const contLoja = {}, qtdLoja = {};
   itens.forEach(r => {
-    const k = normLoja(r.destino) || 'SEM DESTINO';
+    const k = lojaImpressa(r.destino);   // loja de 3 dígitos conta só os 2 últimos (214 = loja 14)
     contLoja[k] = (contLoja[k] || 0) + 1;
     qtdLoja[k] = (qtdLoja[k] || 0) + Number(r.qtd || 0);
   });
@@ -6650,7 +6657,8 @@ function renderCrossRelatorio(){
   let lojaAtual = null;
   const cacheTn = {};
   itens.forEach(r => {
-    const k = normLoja(r.destino) || 'SEM DESTINO';
+    const k = lojaImpressa(r.destino);   // loja de 3 dígitos conta só os 2 últimos (214 = loja 14)
+    const lojaTxt = (k === 'SEM DESTINO') ? r.destino : k;
     if(k !== lojaAtual){
       lojaAtual = k;
       const g = document.createElement('tr');
@@ -6665,10 +6673,10 @@ function renderCrossRelatorio(){
     const aging = agingLabel(r);
     tr.innerHTML = `
       <td class="mc-only mc-title">${escapeHtml(r.cod)} — ${escapeHtml(r.descricao)}</td>
-      <td class="mc-only" data-label="Master / Destino">${escapeHtml(r.master)} → ${escapeHtml(r.destino)}</td>
+      <td class="mc-only" data-label="Master / Destino">${escapeHtml(r.master)} → ${escapeHtml(lojaTxt)}</td>
       <td class="mc-only" data-label="Carga / Fornecedor">${escapeHtml(r.carga)} — ${escapeHtml(r.fornecedor)} · Aging ${escapeHtml(aging)}</td>
       <td data-label="Master">${escapeHtml(r.master)}</td>
-      <td data-label="Destino">${escapeHtml(r.destino)}</td>
+      <td data-label="Destino">${escapeHtml(lojaTxt)}</td>
       <td data-label="Cód">${escapeHtml(r.cod)}</td>
       <td data-label="Descrição">${escapeHtml(r.descricao)}</td>
       <td class="mc-show" data-label="Embalagem">${escapeHtml(emb)}</td>
@@ -12271,6 +12279,22 @@ body:not(.tv-mode) #tbody-piso .piso-col-etq > .piso-col-grid{ grid-template-col
 .cross-seg .cs-chip.on{ background:var(--band-strong); border-color:var(--band-strong); color:#000; }
 .cross-seg .cs-chip.on small{ color:#000; opacity:.8; }
 .cross-seg .cs-vazio{ font-size:.8rem; color:var(--text-dim); font-style:italic; }
+/* segmentação: volume montado + turno distribuído sinalizados, chips organizados em 3 colunas */
+#cross-seg{ width:560px; }
+.cross-seg .cs-chips{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; }
+.cross-seg .cs-chip{ width:100%; min-width:0; gap:1px; border-left:4px solid var(--tn, var(--line)); }
+.cross-seg .cs-chip.tn-T1{ --tn:#1d6fe0; } .cross-seg .cs-chip.tn-T2{ --tn:#1f9d55; } .cross-seg .cs-chip.tn-T3{ --tn:#8a4fd6; }
+.cross-seg .cs-chip small{ max-width:100%; }
+.cross-seg .cs-chip .cs-vol{ font-size:.68rem; color:var(--text-dim); margin-top:2px; white-space:nowrap; }
+.cross-seg .cs-chip .cs-vol em{ font-style:normal; font-weight:800; color:var(--text); font-size:.8rem; }
+.cross-seg .cs-chip .cs-tn{ margin-top:3px; font-size:.64rem; padding:1px 8px; min-width:0; }
+.cross-seg .cs-chip.on .cs-vol, .cross-seg .cs-chip.on .cs-vol em{ color:#000; }
+.cross-seg .cs-chip.on .cs-tn.tn-none{ color:#000; border-color:#000; }
+@media (max-width:620px){ #cross-seg{ width:96vw; } .cross-seg .cs-chip small{ display:none; } }
+/* PAINEL CARGAS MONTADAS e RELATÓRIO MONTADO — CROSS lado a lado */
+.cross-duo{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:var(--sec-gap, 14px); align-items:start; }
+.cross-duo > .panel{ margin-bottom:0; min-width:0; }
+@media (max-width:1280px){ .cross-duo{ grid-template-columns:minmax(0, 1fr); } .cross-duo > .panel{ margin-bottom:var(--sec-gap, 14px); } }
 body.role-operador .btn-resumo-dl, body.role-gerente .btn-resumo-dl, body.tv-mode .btn-resumo-dl{ display:none !important; }
 </style>
 <script id="resumo-dl-js">

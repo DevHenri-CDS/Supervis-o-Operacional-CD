@@ -13159,6 +13159,12 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
   .aux-resumo td{ padding:3px 8px; border-bottom:1px solid var(--line); } .aux-resumo td.n, .aux-resumo th.n{ text-align:right; font-variant-numeric:tabular-nums; }
   .aux-resumo tr.agr td{ color:var(--danger); font-weight:700; }
   .aux-info.err{ color:var(--danger); border-color:var(--danger); }
+  .aux-sel{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px; }
+  .aux-sel .as-chip{ display:inline-flex; align-items:center; gap:6px; padding:4px 6px 4px 10px; border-radius:99px; background:var(--band-strong); color:#000; font-size:.78rem; font-weight:700; border:0; cursor:var(--cur-ptr); max-width:100%; }
+  .aux-sel .as-chip span{ max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; opacity:.8; }
+  .aux-sel .as-chip i{ font-style:normal; background:rgba(0,0,0,.25); border-radius:50%; width:18px; height:18px; line-height:18px; text-align:center; font-size:.7rem; }
+  .aux-sel .as-lb{ font-size:.62rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--text-dim); }
+  .aux-lista .al-it.on::before{ content:'✓ '; font-weight:800; }
   .aux-card{ border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:10px; background:var(--panel); }
   .aux-card h3{ margin:0 0 8px; color:var(--band); font-family:'Oswald',sans-serif; letter-spacing:.06em; font-size:1rem; }
   .aux-card .row{ display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; margin-bottom:8px; }
@@ -13183,12 +13189,13 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
 
 <div class="modal-overlay" id="aux-modal">
   <div class="modal-box" style="max-width:560px;" data-ro-ok>
-    <div class="login-band"><h1>Auxiliar</h1><p>Informe a carga e o código do item para ver as opções</p></div>
+    <div class="login-band"><h1>Auxiliar</h1><p>Informe a carga e pesquise os itens (pode escolher vários, um após o outro)</p></div>
     <div class="modal-body">
       <div class="aux-campos">
         <label>Nº da carga<input id="aux-carga" inputmode="numeric" autocomplete="off" oninput="auxAtualizar()" onkeydown="if(event.key==='Enter') document.getElementById('aux-cod').focus()"></label>
-        <label>Cód. do item<input id="aux-cod" inputmode="numeric" autocomplete="off" oninput="auxAtualizar()"></label>
+        <label>Cód. do item<input id="aux-cod" inputmode="numeric" autocomplete="off" oninput="auxAtualizar()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); auxEnter(); }" placeholder="Pesquise e clique para ir somando itens"></label>
       </div>
+      <div class="aux-sel" id="aux-sel" style="display:none;"></div>
       <div class="aux-lista" id="aux-lista" style="display:none;"></div>
       <div class="aux-info" id="aux-info">Informe a carga.</div>
       <div class="aux-resumo" id="aux-resumo" style="display:none;"></div>
@@ -13229,22 +13236,23 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
   const nCarga = s => String(s == null ? '' : s).trim();
 
   /* ---------- Auxiliar ---------- */
+  const selItens = new Set();   // códigos escolhidos (vários, um após o outro)
+  let selCarga = '';
   function achar(){
     const carga = nCarga($('aux-carga').value), cod = nCarga($('aux-cod').value);
+    if(carga !== selCarga){ selItens.clear(); selCarga = carga; }   // trocou a carga: recomeça a seleção
     if(!carga) return null;
     const itens = auditoriaItens(carga);
     const iPiso = pisoData.findIndex(r => nCarga(r.carga) === carga);
     const iDist = distData.findIndex(r => nCarga(r.carga) === carga);
     const row = iPiso >= 0 ? pisoData[iPiso] : (iDist >= 0 ? distData[iDist] : null);
-    const doItem = cod ? itens.filter(it => nCarga(it.cod) === cod) : [];
+    const doItem = itens.filter(it => selItens.has(nCarga(it.cod)) || (cod && nCarga(it.cod) === cod));
     return { carga, cod, itens, iPiso, iDist, row, doItem };
   }
   window.auxAbrir = function(){ if(!souAdmin()) return; $('aux-modal').classList.add('open'); auxAtualizar(); setTimeout(() => $('aux-carga').focus(), 60); };
   window.auxFechar = function(){ $('aux-modal').classList.remove('open'); };
   /* lista dos itens da carga: ao digitar o cód. (ou parte dele) só ficam os itens que condizem */
-  function auxLista(a){
-    const el = $('aux-lista'); if(!el) return;
-    if(!a || !a.itens.length){ el.innerHTML = ''; el.style.display = 'none'; return; }
+  function auxFiltrados(a){
     const q = nCarga($('aux-cod').value).toLowerCase();
     let l = a.itens.slice();
     if(q){
@@ -13252,42 +13260,82 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
       const rk = it => { const c = String(it.cod).toLowerCase(); return c.endsWith(q) ? 0 : (c.startsWith(q) ? 1 : 2); };   // últimos dígitos primeiro
       l = l.map((it, i) => ({ it, i })).sort((x, y) => (rk(x.it) - rk(y.it)) || (x.i - y.i)).map(o => o.it);
     }
+    return l;
+  }
+  function auxLista(a){
+    const el = $('aux-lista'); if(!el) return;
+    if(!a || !a.itens.length){ el.innerHTML = ''; el.style.display = 'none'; return; }
+    const q = nCarga($('aux-cod').value).toLowerCase();
+    const l = auxFiltrados(a);
     const MAX = 80, vis = l.slice(0, MAX);
     const dest = c => { c = String(c); const i = q ? c.toLowerCase().indexOf(q) : -1; return i < 0 ? esc(c) : esc(c.slice(0, i)) + '<mark>' + esc(c.slice(i, i + q.length)) + '</mark>' + esc(c.slice(i + q.length)); };
     el.style.display = 'block';
     el.innerHTML = '<div class="al-h">Itens da carga ' + esc(a.carga) + ' · ' + (q ? l.length + ' de ' + a.itens.length : a.itens.length) + ' item(ns)</div>'
-      + (vis.length ? vis.map(it => '<button type="button" class="al-it' + (nCarga(it.cod) === nCarga($('aux-cod').value) ? ' on' : '') + '" data-cod="' + esc(it.cod) + '" onclick="auxEscolher(this.dataset.cod)"><b>' + dest(it.cod) + '</b><span>' + esc(it.descricao || '') + (it.emb ? ' · ' + esc(it.emb) : '') + '</span><small>qtd ' + it.total + '</small></button>').join('')
+      + (vis.length ? vis.map(it => '<button type="button" class="al-it' + (selItens.has(nCarga(it.cod)) ? ' on' : '') + '" data-cod="' + esc(it.cod) + '" onclick="auxEscolher(this.dataset.cod)"><b>' + dest(it.cod) + '</b><span>' + esc(it.descricao || '') + (it.emb ? ' · ' + esc(it.emb) : '') + '</span><small>qtd ' + it.total + '</small></button>').join('')
         : '<div class="al-vazio">Nenhum item desta carga começa/contém “' + esc(q) + '”.</div>')
       + (l.length > MAX ? '<div class="al-vazio">+ ' + (l.length - MAX) + ' itens — continue digitando para filtrar.</div>' : '');
   }
   /* visual resumido da auditoria do item escolhido: lojas, volume e etiquetas (= quantidade de masters do relatório) */
   function auxResumo(a){
     const el = $('aux-resumo'); if(!el || !a.doItem.length) return;
+    const porCod = new Map();
+    a.doItem.forEach(it => { const k = nCarga(it.cod); if(!porCod.has(k)) porCod.set(k, []); porCod.get(k).push(it); });
+    el.innerHTML = Array.from(porCod.values()).map(auxResumoUm).join('');
+    el.style.display = 'block';
+  }
+  function auxResumoUm(doItem){
     const lojas = new Map(), agr = new Map(), mst = new Map(), mTodos = new Set(); let tot = 0;
-    a.doItem.forEach(it => { it.lojas.forEach((q, l) => lojas.set(l, (lojas.get(l) || 0) + q)); it.agrup.forEach((q, l) => agr.set(l, (agr.get(l) || 0) + q)); (it.masters || new Map()).forEach((set, l) => { if(!mst.has(l)) mst.set(l, new Set()); set.forEach(m => { mst.get(l).add(m); mTodos.add(m); }); }); tot += it.total; });
+    doItem.forEach(it => { it.lojas.forEach((q, l) => lojas.set(l, (lojas.get(l) || 0) + q)); it.agrup.forEach((q, l) => agr.set(l, (agr.get(l) || 0) + q)); (it.masters || new Map()).forEach((set, l) => { if(!mst.has(l)) mst.set(l, new Set()); set.forEach(m => { mst.get(l).add(m); mTodos.add(m); }); }); tot += it.total; });
     const ls = Array.from(lojas.entries()).sort((x, y) => cmpNat(x[0], y[0]));
-    const it0 = a.doItem[0], totAgr = Array.from(agr.values()).reduce((s, q) => s + q, 0);
-    el.innerHTML = '<h4>AUDITORIA · ' + esc(it0.cod) + ' — ' + esc(it0.descricao || '') + (it0.emb ? ' · ' + esc(it0.emb) : '') + '</h4>'
+    const it0 = doItem[0], totAgr = Array.from(agr.values()).reduce((s, q) => s + q, 0);
+    return '<div style="margin-bottom:10px;"><h4>AUDITORIA · ' + esc(it0.cod) + ' — ' + esc(it0.descricao || '') + (it0.emb ? ' · ' + esc(it0.emb) : '') + '</h4>'
       + '<div class="ar-k"><div><b>' + ls.length + '</b><span>Lojas</span></div><div><b>' + fmtInt(tot) + '</b><span>Volume</span></div><div><b>' + (mTodos.size ? fmtInt(mTodos.size) : '—') + '</b><span>Etiquetas (masters)</span></div></div>'
       + (totAgr ? '<div class="aux-info err" style="margin-bottom:8px;">⚠ Item AGRUPADO em ' + agr.size + ' loja(s): ' + fmtInt(totAgr) + ' volume(s) — a auditoria sai invalidada.</div>' : '')
       + '<div class="ar-l"><table><thead><tr><th>Loja</th><th class="n">Volume</th><th class="n">Etiquetas</th></tr></thead><tbody>'
       + ls.map(([l, q]) => '<tr class="' + (agr.get(l) ? 'agr' : '') + '"><td>' + esc(l) + (agr.get(l) ? ' ⚠ agrup. ' + fmtInt(agr.get(l)) : '') + '</td><td class="n">' + fmtInt(q) + '</td><td class="n">' + (mst.get(l) ? fmtInt(mst.get(l).size) : '—') + '</td></tr>').join('')
-      + '</tbody></table></div>';
-    el.style.display = 'block';
+      + '</tbody></table></div></div>';
   }
-  window.auxEscolher = function(cod){ $('aux-cod').value = cod; auxAtualizar(); };
+  /* clicar num item da lista soma à seleção (clicar de novo tira); o campo limpa para pesquisar o próximo */
+  window.auxEscolher = function(cod){
+    cod = nCarga(cod); if(!cod) return;
+    if(selItens.has(cod)) selItens.delete(cod); else selItens.add(cod);
+    $('aux-cod').value = ''; auxAtualizar(); $('aux-cod').focus();
+  };
+  window.auxTirar = function(cod){ selItens.delete(nCarga(cod)); auxAtualizar(); };
+  window.auxLimparSel = function(){ selItens.clear(); $('aux-cod').value = ''; auxAtualizar(); $('aux-cod').focus(); };
+  /* Enter no campo: adiciona o item que bate exato (ou o único que sobrou na lista) */
+  window.auxEnter = function(){
+    const a = achar(); if(!a) return;
+    const cod = nCarga($('aux-cod').value); if(!cod) return;
+    const l = auxFiltrados(a);
+    const ex = l.find(it => nCarga(it.cod) === cod);
+    const alvo = ex || (l.length === 1 ? l[0] : null);
+    if(alvo){ selItens.add(nCarga(alvo.cod)); $('aux-cod').value = ''; auxAtualizar(); $('aux-cod').focus(); }
+    else showToast(l.length ? 'Vários itens batem — clique no item desejado na lista.' : 'Nenhum item desta carga com esse código.', true);
+  };
+  function auxSelChips(a){
+    const el = $('aux-sel'); if(!el) return;
+    const sel = a ? Array.from(selItens).map(c => ({ c, it: a.itens.find(it => nCarga(it.cod) === c) })).filter(o => o.it) : [];
+    if(!sel.length){ el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.style.display = 'flex';
+    el.innerHTML = '<span class="as-lb">Selecionados (' + sel.length + ')</span>' + sel.map(o => '<button type="button" class="as-chip" data-cod="' + esc(o.c) + '" onclick="auxTirar(this.dataset.cod)" title="Clique para tirar da seleção">' + esc(o.c) + '<span>' + esc(o.it.descricao || '') + '</span><i>✕</i></button>').join('')
+      + '<button type="button" class="btn btn-ghost btn-sm" onclick="auxLimparSel()">Limpar seleção</button>';
+  }
   window.auxAtualizar = function(){
     const a = achar(), info = $('aux-info'), ops = $('aux-opcoes');
     info.className = 'aux-info';
-    auxLista(a);
+    auxLista(a); auxSelChips(a);
     { const rs0 = $('aux-resumo'); if(rs0){ rs0.style.display = 'none'; rs0.innerHTML = ''; } }
     if(!a){ info.textContent = 'Informe a carga.'; ops.style.display = 'none'; return; }
     if(!a.itens.length && !a.row){ info.className = 'aux-info err'; info.textContent = 'Carga ' + a.carga + ' não encontrada (nem na Base/relatório, nem em Cargas no Piso, nem na Distribuição).'; ops.style.display = 'none'; return; }
     const desc = a.row ? (a.row.fornecedor || a.row.descricao || '') : '';
     let t = '<b>Carga ' + esc(a.carga) + '</b>' + (desc ? ' · ' + esc(desc) : '') + ' · ' + a.itens.length + ' item(ns)';
-    if(a.cod){ t += a.doItem.length ? '<br>Item <b>' + esc(a.cod) + '</b>: ' + esc(a.doItem[0].descricao) + ' · qtd ' + a.doItem.reduce((s, it) => s + it.total, 0) : (a.itens.some(it => nCarga(it.cod).includes(a.cod)) ? '<br>Escolha o item na lista acima.' : '<br><span style="color:var(--danger)">Item ' + esc(a.cod) + ' não existe nesta carga.</span>'); }
+    const nSel = new Set(a.doItem.map(it => nCarga(it.cod))).size;
+    if(nSel){ t += nSel === 1 ? '<br>Item <b>' + esc(a.doItem[0].cod) + '</b>: ' + esc(a.doItem[0].descricao) + ' · qtd ' + a.doItem.reduce((s, it) => s + it.total, 0) : '<br><b>' + nSel + ' itens</b> selecionados · qtd total ' + fmtInt(a.doItem.reduce((s, it) => s + it.total, 0)) + ' · continue pesquisando para somar mais'; }
+    else if(a.cod){ t += a.itens.some(it => nCarga(it.cod).includes(a.cod)) ? '<br>Escolha o item na lista acima.' : '<br><span style="color:var(--danger)">Item ' + esc(a.cod) + ' não existe nesta carga.</span>'; }
     info.innerHTML = t; ops.style.display = 'block';
     $('aux-btn-item').disabled = !a.doItem.length;
+    $('aux-btn-item').textContent = nSel > 1 ? '🖨 Só os ' + nSel + ' itens selecionados' : '🖨 Só este item';
     auxResumo(a);
     const bd = $('aux-btn-dist'), di = $('aux-dist-info');
     if(a.iPiso >= 0){ di.textContent = 'A carga está em Cargas no Piso e irá para a Distribuição do turno ' + turnoAtivo + ', como distribuída.'; bd.disabled = false; bd.textContent = 'Distribuir no turno ' + turnoAtivo; }
@@ -13301,7 +13349,7 @@ body.tv-mode #tbody-piso .piso-grp{ grid-column:1 / -1; }
     imprimirAuditoria();
   }
   window.auxAuditoriaItem = function(){
-    const a = achar(); if(!a || !a.doItem.length){ showToast('Informe um código de item que exista nesta carga.', true); return; }
+    const a = achar(); if(!a || !a.doItem.length){ showToast('Escolha ao menos um item desta carga.', true); return; }
     imprimirItens(a, a.doItem);
   };
   window.auxAuditoriaMaiores = function(){

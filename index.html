@@ -4967,13 +4967,17 @@ function renderDist(){
     const skuTotal = linhas.reduce((s,r)=>s+Number(r.sku||0),0) + nrSku(extras);
     const volTotal = volLinhas + Number(extras.estocadoFull||0) + Number(extras.estocadoMix||0) + nrVol(extras);
     const qtdProdutivos = Number(extras.qtdProdutivos||0);
-    const hh = qtdProdutivos > 0 ? (volTotal / qtdProdutivos / 7).toFixed(1) : '—';
+    // Programação: soma só no que a tela mostra (não entra em distData nem no Fechamento)
+    const prog = (pisoData || []).filter(r => r.prog === turno);
+    const volTela = volTotal + prog.reduce((s,r)=>s+Number(r.volume||0),0);
+    const skuTela = skuTotal + prog.reduce((s,r)=>s+Number(r.sku||0),0);
+    const hh = qtdProdutivos > 0 ? (volTela / qtdProdutivos / 7).toFixed(1) : '—';
 
     renderAvisoMedia(turno, 'panel-dist-'+turno, turno, volTotal);
     if(turno === turnoAtivo) renderAvisoMedia('fila', 'panel-fila', turno, volTotal);
-    document.getElementById('ft-dist-vol-'+turno).textContent = fmtInt(volTotal);
-    document.getElementById('ft-dist-sku-'+turno).textContent = skuTotal;
-    document.getElementById('sm-cargas-'+turno).textContent = linhas.length;
+    document.getElementById('ft-dist-vol-'+turno).textContent = fmtInt(volTela);
+    document.getElementById('ft-dist-sku-'+turno).textContent = skuTela;
+    document.getElementById('sm-cargas-'+turno).textContent = linhas.length + prog.length;
     document.getElementById('sm-hh-'+turno).textContent = hh;
 
     const inpProdutivos = document.getElementById('sm-produtivos-'+turno);
@@ -8095,8 +8099,7 @@ function imprimirCargasPisoRetrato(){
       const ja = noPiso.has(String(r.carga));
       return `<div class="ppr-card por ${ja ? 'ja' : ''}"><div class="t">Carga ${txt(r.carga)}</div><div class="f">${txt(r.fornecedor)}</div><div class="tag">${ja ? '✔ já no piso' : 'Aguardando liberação'}</div></div>`;
     };
-    const secPor = `<div class="ppr-sec"><span>Portaria</span><small>Cargas que ainda vão ser liberadas · ${aLiberar} a liberar</small></div>` +
-      (portariaData.length ? `<div class="ppr-cards c4">${portariaData.map(cardPor).join('')}</div>` : '<div class="ppr-vazio">Nenhuma carga na Portaria.</div>');
+    const secPor = '';
 
     const turnosAtivos = TURNOS.filter(t => distData.some(r => turnoDaCarga(r) === t));
     const blocoTurno = turno => {
@@ -13646,11 +13649,18 @@ window.expNuvemChegou = function(){
 <style>
 .cross-duo{grid-template-columns:minmax(0,1fr)!important}
 #tbody-piso.xl{display:block!important;overflow-x:auto}
-.xl table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #555;border-radius:14px;overflow:hidden;background:#fff;color:#000;font-weight:700;font-size:14px}
-.xl th{background:#ffe699;color:#000;padding:6px}.xl td{padding:3px 6px;text-align:center;border-top:1px solid #bbb;border-right:1px solid #ddd}
-.xl .ok{background:#c6efce}.xl .pe{background:#ffc7ce}.xl button,.xl select{font-size:11px;padding:2px 6px;margin:1px;width:auto}
-.xl .fa td{opacity:.6}
-.fantasma{opacity:.4;font-style:italic}
+.xg{display:grid;grid-template-columns:80px minmax(180px,1fr) 45px 92px 38px 70px 40px minmax(300px,1.3fr);gap:8px;align-items:center;min-width:940px;padding:8px 12px}
+.xh{font-size:12px;color:#f6b26b;padding-bottom:2px}
+.xr{background:#fff!important;color:#1b1b1b!important;border-radius:12px;margin-bottom:6px;border-left:7px solid #f28c28;font-size:14px}
+.xr.ok{border-left-color:#2e9e5b}.xr.pe{border-left-color:#d64545}.xr.fa{opacity:.55}
+.xr span,.xr b{color:#1b1b1b!important}.xr small{display:block;color:#666;font-size:12px}.xr .n{font-size:17px}
+.xr .ac{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.xr .ac button,.xr .ac select{width:auto!important;margin:0!important;padding:4px 9px!important;font-size:12px!important;border-radius:7px!important;border:1px solid #ccc!important;background:#f4f4f4!important;color:#1b1b1b!important;cursor:pointer}
+.xr .ac em,.xr .ac select.st{flex-basis:100%;font:700 12px sans-serif;padding:4px 9px;border-radius:7px;background:#ffe9cc!important}
+.xr.ok em,.xr.ok select.st{background:#d4f2dd!important}.xr.pe em,.xr.pe select.st{background:#ffd9d9!important}
+.xr .ac button.go{background:#f28c28!important;border-color:#f28c28!important;font-weight:700}
+#panel-portaria{display:none!important}
+.fantasma{opacity:.45}
 #xm{position:fixed;inset:3%;z-index:99999;background:#fff;color:#000;border-radius:14px;padding:14px;overflow:auto;box-shadow:0 0 0 100vmax #000a}
 #xm table{width:100%;border-collapse:collapse}#xm td,#xm th{border:1px solid #999;padding:4px}
 #xm button,#xm select,#xm input,.xb{padding:7px 12px;margin:3px;border-radius:8px;border:1px solid #888;background:#f28c28;color:#000;font-weight:700;cursor:pointer}
@@ -13662,7 +13672,7 @@ function modal(t,html){let m=document.getElementById('xm');if(!m){m=document.cre
  m.innerHTML=`<button style="float:right" onclick="this.parentNode.remove()">Fechar</button><h3>${t}</h3>${html}`;return m;}
 let progOn=false;
 const podeD=r=>['CARGA ETIQUETADA','PARCIALMENTE DISTRIBUIDA'].includes(r.status);
-window.xProg=i=>{const r=pisoData[i];if(!r)return;if(r.prog)delete r.prog;else r.prog=turnoAtivo||'T1';savePiso();renderAll();};
+window.xProg=i=>{const r=pisoData[i];if(!r)return;if(r.prog)delete r.prog;else{r.prog=turnoAtivo||'T1';r.progPor=currentUser.nome;}savePiso();renderAll();};
 window.xDist=i=>{if(progOn){xProg(i);return;}if(precisaProdutivos()){abrirProdutivosModal(i);return;}delete pisoData[i].prog;distribuirCarga(i);};
 const base=renderPiso;
 renderPiso=function(){base.apply(this,arguments);
@@ -13673,49 +13683,49 @@ renderPiso=function(){base.apply(this,arguments);
  const vis=STATUS_VISIVEL[role],q=(pisoBusca||'').toLowerCase();
  const L=pisoData.map((row,i)=>({row,i})).filter(({row:r})=>(!vis||vis.includes(r.status))&&(!pisoFiltroStatus||r.status===pisoFiltroStatus)&&(!q||(r.carga+' '+r.fornecedor).toLowerCase().includes(q))).sort((a,b)=>pisoAgingOrdem(a.row,b.row));
  box.classList.add('xl');
- box.innerHTML='<table><thead><tr>'+['Produtivo','Doca','Carga','Fornecedor','Liberação','D-1','Volume','SKU','Status','Obs.','Ações'].map(x=>`<th>${x}</th>`).join('')+'</tr></thead><tbody></tbody></table>';
- L.forEach(({row:r,i})=>{const tr=document.createElement('tr');if(r.prog)tr.className='fa';
-  tr.innerHTML=[r.produtivo,r.doca,r.carga,r.fornecedor,r.liberacao,r.d1,fmtInt(r.volume||0),r.sku,r.status,r.obs,''].map(v=>`<td>${E(v)}</td>`).join('');
-  const td=tr.children;td[8].className=r.status==='CARGA ETIQUETADA'?'ok':/PENDENTE/.test(r.status)?'pe':'';
-  const card=buildPisoRow(r,i,perm,1);
+ const G='<div class="xg xh">'+['Doca, carga e fornecedor / status e produtivo','Liberação','D-1','Volume','SKU','Ações'].map(x=>`<span>${x}</span>`).join('')+'</div>';
+ box.innerHTML=L.length?G:'<div class="piso-empty">Nenhuma carga.</div>';
+ L.forEach(({row:r,i})=>{const d=document.createElement('div');
+  d.className='xg xr '+(r.status==='CARGA ETIQUETADA'?'ok':/PENDENTE/.test(r.status)?'pe':'an')+(r.prog?' fa':'');
+  d.innerHTML=`<div class="df"><span class="dk"><small>Doca</small>${E(r.doca||'–')}</span><div><div class="l1"><b class="n">${E(r.carga)}</b><b>${E(r.fornecedor)}</b></div><div class="l2"><em>${E(r.status)}</em><span>${E(r.produtivo||'Sem produtivo')}${r.obs?' | '+E(r.obs):''}</span></div></div></div><span>${E(r.liberacao)}</span><span>${E(r.d1)}</span><b class="n">${fmtInt(r.volume||0)}</b><span>${E(r.sku)}</span><div class="ac"></div>`;
+  const ac=d.querySelector('.ac'),card=buildPisoRow(r,i,perm,1);
   card.querySelectorAll('select,input,textarea,button,[onclick]').forEach(el=>{
    if(/distribu/i.test((el.getAttribute('onclick')||'')+el.textContent)&&el.tagName!=='SELECT')return;
-   if(el.tagName==='SELECT'&&[...el.options].some(o=>o.text.includes('ETIQUETA'))){td[8].textContent='';td[8].appendChild(el);}else td[10].appendChild(el);});
-  if(podeD(r))td[10].insertAdjacentHTML('beforeend',`<button class="xb" onclick="xDist(${i})">Distribuir</button>`);
-  td[10].insertAdjacentHTML('beforeend',`<button class="xb" onclick="xProg(${i})">${r.prog?'✓ Programada':'Programação'}</button>`);
-  box.querySelector('tbody').appendChild(tr);});
+   if(el.tagName==='SELECT'&&[...el.options].some(o=>/etiqueta/i.test(o.text))){d.querySelector('em').replaceWith(el);el.classList.add('st');}else ac.appendChild(el);});
+  if(podeD(r))ac.insertAdjacentHTML('beforeend',`<button class="go" onclick="xDist(${i})">Distribuir</button>`);
+  ac.insertAdjacentHTML('beforeend',`<button onclick="xProg(${i})">${r.prog?'✓ Programada':'Programação'}</button>`);
+  box.appendChild(d);});
  ghosts();
 };
 function ghosts(){['T1','T2','T3'].forEach(t=>{const b=document.getElementById('tbody-dist-'+t);if(!b)return;
  b.querySelectorAll('.fantasma').forEach(x=>x.remove());
- pisoData.filter(r=>r.prog===t).forEach(r=>b.insertAdjacentHTML('beforeend',`<tr class="fantasma"><td colspan="20">👻 Programada: ${E(r.carga)} · ${E(r.fornecedor)} · ${fmtInt(r.volume||0)} vol · ${E(r.sku)} SKU</td></tr>`));});}
+ pisoData.forEach((r,i)=>{if(r.prog!==t)return;b.insertAdjacentHTML('beforeend','<tr class="fantasma">'+[r.produtivo,r.doca,r.carga,r.fornecedor,r.liberacao,r.d1,fmtInt(r.volume||0),r.sku,'—','—',t,r.progPor||'—'].map(v=>`<td>${E(v)}</td>`).join('')+`<td><button class="xb" onclick="xProg(${i})">Remover</button></td></tr>`);});});}
 const ra=renderAll;renderAll=function(){ra.apply(this,arguments);ghosts();const f=document.getElementById('panel-fila');if(f)f.style.display='none';};
 window.xTog=b=>{progOn=!progOn;document.querySelectorAll('.xtog').forEach(x=>x.textContent='Programação: '+(progOn?'ATIVA':'desativada'));};
-['T1','T2','T3'].forEach(t=>{const p=document.getElementById('panel-dist-'+t);if(p)p.insertAdjacentHTML('afterbegin','<button class="xb xtog so-nao-tv" onclick="xTog()">Programação: desativada</button>');});
 /* conferir cargas */
 window.xConf=()=>{const tem=new Set(pisoData.map(r=>K(r.carga)));const F=pisoRelCandidatas().filter(g=>!tem.has(K(g.carga))&&!cargaJaDistribuida(g.carga));
  const m=modal('Conferir Cargas',F.length?'<p>Cargas 100% montadas que não estão no piso:</p>'+F.map((g,n)=>`<p>⚠️ <b>${E(g.carga)}</b> · ${E(g.fornecedor)} <button data-n="${n}">Adicionar</button><button data-x="1">Não adicionar</button></p>`).join(''):'<p>✔ Nenhuma carga faltando.</p>');
  m.onclick=e=>{const d=e.target.dataset;if(d.x)e.target.parentNode.remove();if(d.n){if(!pisoRelPode()){showToast('Sem permissão.',true);return;}const g=F[d.n];
   pisoData.push({produtivo:'',doca:'',carga:g.carga,fornecedor:g.fornecedor||'',liberacao:g.recebimento||'',d1:agingDias(g.ref)||0,volume:g.montado,sku:g.skus.size,departamento:'',status:'PENDENTE DE ETIQUETAGEM',obs:''});savePiso();renderAll();e.target.parentNode.remove();}};};
-const pp=document.getElementById('panel-piso');if(pp)pp.insertAdjacentHTML('afterbegin','<button class="xb no-print" onclick="xConf()">🔍 Conferir Cargas</button>');
+const pp=document.getElementById('panel-piso');const bc=document.getElementById('btn-colar-piso');if(bc)bc.insertAdjacentHTML('afterend','<button class="pbtn" onclick="xConf()">Conferir Cargas</button>');
 /* consulta e modelos de impressão */
 let F=[];
 window.xCons=()=>{const u=f=>[...new Set(crossRawData.map(f))].sort((a,b)=>String(a).localeCompare(b,'pt',{numeric:true}));
  const sel=(id,t,l)=>`<select id="${id}"><option value="">${t}</option>${l.map(v=>`<option>${E(v)}</option>`).join('')}</select>`;
- const m=modal('Consultar Rel CD SECOS',sel('xs','Todos os status',u(r=>r.status))+sel('xl','Todas as lojas',u(r=>lojaImpressa(r.destino)))+sel('xf','Todos os fornecedores',u(r=>r.fornecedor))+'<div>Modelos de impressão: <button data-m="1">1 · Grande</button><button data-m="2">2 · Por loja</button><button data-m="3">3 · Cartões</button></div><div id="xr"></div>');
+ const m=modal('Consultar Rel CD SECOS - CROSS',sel('xs','Todos os status',u(r=>r.status))+sel('xl','Todas as lojas',u(r=>lojaImpressa(r.destino)))+sel('xf','Todos os fornecedores',u(r=>r.fornecedor))+'<div>Modelos de impressão: <button data-m="1">1 · Grande</button><button data-m="2">2 · Por loja</button><button data-m="3">3 · Cartões</button></div><div id="xr"></div>');
  const val=id=>m.querySelector('#'+id).value;
  const run=()=>{F=crossRawData.filter(r=>(!val('xs')||r.status===val('xs'))&&(!val('xl')||lojaImpressa(r.destino)===val('xl'))&&(!val('xf')||r.fornecedor===val('xf')));
   m.querySelector('#xr').innerHTML=`<p>${F.length} linhas${F.length>500?' (mostrando 500)':''}</p>`+tab(F.slice(0,500));};
  m.onchange=run;m.onclick=e=>{if(e.target.dataset.m)prev(e.target.dataset.m);};run();};
 const C=[['Status','status'],['Loja','destino'],['Cód','cod'],['Descrição','descricao'],['Qtd','qtd'],['Carga','carga'],['Fornecedor','fornecedor']];
-const tab=L=>'<table><thead><tr>'+C.map(c=>`<th>${c[0]}</th>`).join('')+'</tr></thead>'+L.map(r=>'<tr>'+C.map(c=>`<td>${E(r[c[1]])}</td>`).join('')+'</tr>').join('')+'</table>';
+const tab=L=>'<table><thead><tr>'+C.map(c=>`<th>${c[0]}</th>`).join('')+'</tr></thead>'+L.map(r=>'<tr class="'+(/^montad/i.test(r.status)?'mt':'')+'">'+C.map(c=>`<td>${E(r[c[1]])}</td>`).join('')+'</tr>').join('')+'</table>';
 function prev(n){const w=window.open('','_blank');if(!w)return;
  const S=[...F].sort((a,b)=>lojaImpressa(a.destino).localeCompare(lojaImpressa(b.destino),'pt',{numeric:true}));
  let body=tab(S);
  if(n==2)body=[...new Set(S.map(r=>lojaImpressa(r.destino)))].map(l=>`<section><h1>LOJA ${E(l)}</h1><table><tr><th>Cód</th><th>Descrição</th><th>Qtd</th><th>Carga</th><th>✓</th></tr>${S.filter(r=>lojaImpressa(r.destino)===l).map(r=>`<tr><td>${E(r.cod)}</td><td>${E(r.descricao)}</td><td class="q">${E(r.qtd)}</td><td>${E(r.carga)}</td><td>☐</td></tr>`).join('')}</table></section>`).join('');
  if(n==3)body='<div class="g">'+S.map(r=>`<div class="c"><b>LOJA ${E(lojaImpressa(r.destino))}</b><span>${E(r.qtd)}</span><br>${E(r.cod)} · ${E(r.descricao)}<br><small>${E(r.carga)} · ${E(r.fornecedor)}</small></div>`).join('')+'</div>';
  w.document.write(`<meta charset="utf-8"><style>@page{size:A4 ${n==1?'landscape':'portrait'};margin:8mm}body{font:bold 16px Arial}table{width:100%;border-collapse:collapse}td,th{border:1.5px solid #000;padding:6px}section{break-after:page}h1{font-size:44px;margin:0 0 8px}.q{font-size:26px;text-align:center}.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.c{border:2px solid #000;border-radius:12px;padding:10px;break-inside:avoid}.c b{font-size:28px}.c span{float:right;font-size:38px}@media print{button{display:none}}</style><button onclick="print()">Imprimir este modelo</button>${body}`);w.document.close();}
-const tb=document.getElementById('rel-toolbar');if(tb)tb.insertAdjacentHTML('beforeend','<button class="xb" onclick="xCons()">📑 Consultar Rel CD SECOS</button>');
+const tb=document.getElementById('rel-toolbar');if(tb)tb.insertAdjacentHTML('beforeend','<button class="xb" onclick="xCons()">📑 Consultar Rel CD SECOS - CROSS</button>');
 /* copiar no formato original */
 const pc=parseCrossPaste;parseCrossPaste=function(raw){const r=pc(raw);try{if(r.length)localStorage.setItem('xraw',JSON.stringify({n:r.length,k:r[0].master+'|'+r[r.length-1].master,raw}));}catch(e){}return r;};
 copiarRelatorioCross=function(){const R=crossRawData||[];if(!R.length){showToast('Não há relatório para copiar.',true);return;}
@@ -13730,5 +13740,40 @@ window.pmMenu=()=>{const m=modal('Produtivo Móvel: ver como',['operador','encar
   const v=document.createElement('button');v.className='xb';v.style.cssText='position:fixed;bottom:12px;left:12px;z-index:99999';v.textContent='Vendo como '+r+' · voltar';v.onclick=()=>{ver(antes);antes=null;v.remove();};document.body.appendChild(v);};};
 })();
 </script>
+<style>
+#xm{background:#f6f4f1!important;padding:0 20px 20px!important;font-size:14px}
+#xm h3{margin:0 -20px 12px!important;padding:16px 20px;background:#1b1b1b!important;color:#f28c28!important;font-size:19px}
+#xm>button{margin:11px -8px 0 0!important}
+#xm select{background:#fff!important;border:1px solid #d5cfc7!important;border-radius:10px!important;max-width:100%}
+#xm table{border-collapse:separate!important;border-spacing:0 5px}
+#xm th{background:#f6f4f1!important;color:#7a6f63!important;border:0!important;text-align:left;font-size:12px;position:sticky;top:0}
+#xm tr td{background:#fff!important;color:#1b1b1b!important;border:0!important;padding:9px 10px!important}
+#xm tr td:first-child{border-radius:10px 0 0 10px;border-left:6px solid #f28c28!important;font-weight:700}
+#xm tr td:last-child{border-radius:0 10px 10px 0}
+#xm tr td:nth-child(2),#xm tr td:nth-child(6){white-space:nowrap;font-weight:700}
+#xm tr td:nth-child(5){font-size:17px;font-weight:700;text-align:right}
+#xm tr.mt td:first-child{border-left-color:#2e9e5b!important}
+</style>
+<style>
+.xg{grid-template-columns:minmax(260px,1.6fr) 72px minmax(110px,.8fr) 88px 34px 66px 36px minmax(230px,1fr)!important}
+.xh{background:#f28c28;color:#0d0d0d!important;font-weight:700;border:2px solid #0d0d0d;border-radius:10px;margin-bottom:6px;padding-bottom:8px!important}
+.xr{background:#141414!important;color:#fff!important;border:2px solid #f28c28!important;box-shadow:0 0 0 2px #000}
+.xr span,.xr b{color:#fff!important}.xr small{color:#bbb!important}.xr .n{color:#f9a64a!important}
+.xr.fa{opacity:.55;border-style:dashed!important}
+.xr .df{display:flex;gap:10px;align-items:center}
+.xr .dk{flex:0 0 46px;text-align:center;background:#f28c28;border-radius:9px;padding:4px 0;font-weight:700;font-size:18px;color:#0d0d0d!important}
+.xr .dk small{color:#0d0d0d!important;font-size:10px}
+.xr .df>div{flex:1;min-width:0}
+.xr .df em,.xr .df select.st{display:inline-block;width:auto!important;margin-top:4px;padding:3px 9px;border-radius:7px;border:1px solid #000;font:700 12px sans-serif;background:#fff!important;color:#000!important}
+.xr.ok .df em,.xr.ok select.st{background:#c6efce!important}.xr.pe .df em,.xr.pe select.st{background:#ffc7ce!important}
+.xr .ac button,.xr .ac select{background:#000!important;color:#fff!important;border:1px solid #f28c28!important}
+.xr .ac button.go{background:#f28c28!important;color:#000!important}
+</style>
+<style>
+.xg{grid-template-columns:minmax(330px,1.6fr) 92px 38px 70px 40px minmax(300px,1fr)!important}
+.xr .l1,.xr .l2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.xr .l1{font-size:15px}.xr .df .l2 em,.xr .df .l2 select.st{margin-top:5px}
+.xr .l2>span{margin-top:5px;font-size:13px}
+</style>
 </body>
 </html>

@@ -1776,7 +1776,7 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
         <div class="piso-print-grp no-print">
         <button class="piso-print-btn no-print" onclick="baixarFotoPiso()" title="Baixa uma foto (PNG) completa das Cargas no Piso, sempre no mesmo layout, independente do tamanho da tela">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-          Resumo Atual
+          Resumo
         </button>
         <button class="piso-print-btn no-print" onclick="imprimirCargasPisoRetrato()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg>
@@ -8033,74 +8033,50 @@ function imprimirCargasPiso(){
   window.print();
 }
 
-/* ===================== IMPRIMIR CARGAS NO PISO — RETRATO, 1 PÁGINA ===================== */
+/* ===================== IMPRIMIR CARGAS NO PISO — LAYOUT ATUAL + RESUMO DA DISTRIBUIÇÃO, TUDO EM 1 PÁGINA ===================== */
 function imprimirCargasPisoRetrato(){
   if(!currentUser) return;
   const permitidos = STATUS_VISIVEL[currentUser.role];
   const vis = pisoData.filter(r => !permitidos || permitidos.includes(r.status));
   if(vis.length === 0){ showToast('Não há cargas no piso para imprimir.', true); return; }
 
-  const porPrio = (a, b) => (b.prioridade ? 1 : 0) - (a.prioridade ? 1 : 0);
-  const naoEtq = vis.filter(r => r.status !== 'CARGA ETIQUETADA').sort(porPrio);
-  const etq = vis.filter(r => r.status === 'CARGA ETIQUETADA').sort(porPrio);
-  const modoRelPrint = vis.length > 0 && vis.every(r => r.rel);
-  const gruposPrint = (modoRelPrint ? [{ id:'etq', titulo:'CARGAS 100% MONTADAS (RELATÓRIO)', kind:'ok' }] : PISO_GRUPOS).map(g => ({ g, lista: vis.filter(r => modoRelPrint || pisoGrupoDe(r.status) === g.id)
-    .sort((a, b) => ((b.prioridade ? 1 : 0) - (a.prioridade ? 1 : 0)) || pisoAgingOrdem(a, b)) }));
-  const soma = (lista, campo) => lista.reduce((s, r) => s + Number(r[campo] || 0), 0);
+  /* mesma ordem da tela: liberação mais antiga primeiro (aging) */
+  const lista = vis.slice().sort(pisoAgingOrdem);
+  const modoRel = vis.every(r => r.rel);
+  const etq = vis.filter(r => r.status === 'CARGA ETIQUETADA');
+  const naoEtq = vis.filter(r => r.status !== 'CARGA ETIQUETADA');
+  const soma = (l, c) => l.reduce((s, r) => s + Number(r[c] || 0), 0);
   const pctDe = (a, b) => b > 0 ? Math.round((a / b) * 100) : 0;
-  const maxVol = vis.reduce((m, r) => Math.max(m, Number(r.volume || 0)), 0);
   const vazio = v => String(v == null ? '' : v).trim() === '';
   const txt = v => vazio(v) ? '—' : escapeHtml(v);
-
   const volEtq = soma(etq, 'volume'), skuEtq = soma(etq, 'sku');
   const volAll = soma(vis, 'volume'), skuAll = soma(vis, 'sku');
   const nCrit = vis.filter(r => cargaCritica(r)).length;
   const nPrio = vis.filter(r => r.prioridade).length;
 
-  const linha = (r, ok) => {
-    const vol = Number(r.volume || 0);
-    let pct = maxVol > 0 ? (vol / maxVol) * 100 : 0;
-    if(vol > 0 && pct < 3) pct = 3;
+  /* ---- uma linha por carga, igual à lista da tela ---- */
+  const tom = r => r.status === 'CARGA ETIQUETADA' ? 'ok' : (/PENDENTE/.test(r.status || '') ? 'pe' : 'an');
+  const linha = r => {
     const neg = Number(r.d1) < 0 || cargaCritica(r);
-    const obsTxt = (r.prioridade ? '<b>⚑ PRIORIDADE</b> ' : '') + (vazio(r.obs) ? '' : escapeHtml(r.obs));
-    const marca = r.marcadoEtq ? ' ✔' : '';
-    return `<div class="ppr-c ${r.prioridade ? 'prio' : ''} ${cargaCritica(r) ? 'crit' : ''}">
-      <div class="l1"><b>${txt(r.carga)}</b><span>D-1 ${r.d1 == null ? 0 : escapeHtml(r.d1)}</span></div>
-      <div class="fo">${txt(r.fornecedor)}</div>
-      <div>${txt(r.liberacao)} · <b>${fmtInt(vol)}</b> vol · ${r.sku == null ? 0 : escapeHtml(r.sku)} SKU</div>
-      ${modoRelPrint ? '' : `<div>Doca ${txt(r.doca)} · ${escapeHtml(STATUS_LABELS[r.status] || r.status || '')}${marca}${vazio(r.produtivo) ? '' : ' · ' + escapeHtml(r.produtivo)}</div>`}
-      ${obsTxt ? `<div>${obsTxt}</div>` : ''}
+    const flag = (r.prioridade ? '<b class="pf">⚑ PRIORIDADE</b> ' : '') + (r.marcadoEtq ? '✔ ' : '');
+    const info = escapeHtml(vazio(r.produtivo) ? 'Sem produtivo' : r.produtivo) + (vazio(r.obs) ? '' : ' | ' + escapeHtml(r.obs));
+    return `<div class="ppl-r ${tom(r)} ${cargaCritica(r) ? 'crit' : ''} ${r.prioridade ? 'prio' : ''}">
+      <div class="dk"><small>Doca</small>${txt(r.doca)}</div>
+      <div class="ct">
+        <div class="l1"><b class="n">${txt(r.carga)}</b><b>${txt(r.fornecedor)}</b></div>
+        ${modoRel ? '' : `<div class="l2"><em>${escapeHtml(STATUS_LABELS[r.status] || r.status || '')}</em><span>${flag}${info}</span></div>`}
+      </div>
+      <span>${txt(r.liberacao)}</span>
+      <span class="d1 ${neg ? 'neg' : ''}">${r.d1 == null ? 0 : escapeHtml(r.d1)}</span>
+      <b class="vl">${fmtInt(r.volume || 0)}</b>
+      <span>${r.sku == null ? 0 : escapeHtml(r.sku)}</span>
     </div>`;
   };
-  const grupo = (titulo, lista, ok) => lista.length
-    ? `<div class="ppr-grp ${ok ? 'ok' : ''}">${titulo} — ${lista.length}</div><div class="ppr-lado">${lista.map(r => linha(r, ok)).join('')}</div>`
-    : '';
+  const cab = '<div class="ppl-h"><span>Doca</span><span>Carga · Fornecedor · Status</span><span>Liberação</span><span>D-1</span><span>Volume</span><span>SKU</span></div>';
 
-  /* ---- Fila de Distribuição + Portaria + Resumo da Distribuição (não vão para o Operador, que não enxerga esse bloco) ---- */
-  let secoesDist = '';
+  /* ---- Resumo da Distribuição (o Operador não enxerga este bloco) ---- */
+  let colResumo = '';
   if(currentUser.role !== 'operador'){
-    const fila = pisoData.filter(pisoNaFila).slice().sort((a,b) => (cargaCritica(b)?1:0) - (cargaCritica(a)?1:0));
-    const nFilaCrit = fila.filter(r => cargaCritica(r)).length;
-    const cardFila = r => {
-      const crit = cargaCritica(r);
-      return `<div class="ppr-card ${crit ? 'crit' : ''}">
-        ${crit ? `<div class="cb">⚠ Crítico · ${Math.abs(Number(r.d1))} dias no D-1</div>` : ''}
-        <div class="t">Carga ${txt(r.carga)}${vazio(r.doca) ? '' : ' · Doca ' + escapeHtml(r.doca)}</div>
-        <div class="f">${txt(r.fornecedor)}</div>
-        <div class="m"><b>${fmtInt(r.volume || 0)}</b> vol · <b>${r.sku == null ? 0 : escapeHtml(r.sku)}</b> SKU · aging <span class="${crit ? 'neg' : ''}">${r.d1 == null ? 0 : escapeHtml(r.d1)}</span></div>
-      </div>`;
-    };
-    const secFila = `<div class="ppr-sec"><span>Fila de distribuição</span><small>Turno ativo ${escapeHtml(turnoAtivo || '—')} · ${fila.length} aguardando · ${nFilaCrit} crítica(s)</small></div>` +
-      (fila.length ? `<div class="ppr-cards c3">${fila.map(cardFila).join('')}</div>` : '<div class="ppr-vazio">Nenhuma carga aguardando distribuição.</div>');
-
-    const noPiso = new Set((pisoData || []).map(r => String(r.carga)));
-    const aLiberar = portariaData.filter(r => !noPiso.has(String(r.carga))).length;
-    const cardPor = r => {
-      const ja = noPiso.has(String(r.carga));
-      return `<div class="ppr-card por ${ja ? 'ja' : ''}"><div class="t">Carga ${txt(r.carga)}</div><div class="f">${txt(r.fornecedor)}</div><div class="tag">${ja ? '✔ já no piso' : 'Aguardando liberação'}</div></div>`;
-    };
-    const secPor = '';
-
     const turnosAtivos = TURNOS.filter(t => distData.some(r => turnoDaCarga(r) === t));
     const blocoTurno = turno => {
       const linhas = distData.filter(r => turnoDaCarga(r) === turno);
@@ -8108,51 +8084,135 @@ function imprimirCargasPisoRetrato(){
       const volLin = linhas.reduce((s, r) => s + Number(r.volume || 0), 0);
       const skuTot = linhas.reduce((s, r) => s + Number(r.sku || 0), 0) + nrSku(extras);
       const volTot = volLin + Number(extras.estocadoFull || 0) + Number(extras.estocadoMix || 0) + nrVol(extras);
-      return `<div class="ppr-turno"><h4>Distribuição ${turno}</h4>
-        <table class="ppr-tab">
-          <thead><tr><th>Etiquetagem</th><th>Doca</th><th>Carga</th><th>Descrição</th><th>Liberação</th><th>D-1</th><th>Volume</th><th>SKU</th><th>Hora</th><th>Informado por</th></tr></thead>
-          <tbody>${linhas.map(r => `<tr><td>${txt(r.etiquetagem)}</td><td>${txt(r.doca)}</td><td>${txt(r.carga)}</td><td>${txt(r.descricao)}</td><td>${txt(r.liberacao)}</td><td>${r.d1 == null ? 0 : escapeHtml(r.d1)}</td><td>${fmtInt(r.volume || 0)}</td><td>${r.sku == null ? 0 : escapeHtml(r.sku)}</td><td>${txt(r.horaDist)}</td><td>${txt(r.distribuidoPor)}</td></tr>`).join('')}</tbody>
-          <tfoot><tr><td colspan="6">TOTAL ${turno}</td><td>${fmtInt(volTot)}</td><td>${skuTot}</td><td colspan="2">Produtivos: ${Number(extras.qtdProdutivos || 0)}</td></tr></tfoot>
+      return `<div class="ppl-turno"><h4>Distribuição ${turno}</h4>
+        <table class="ppl-tab">
+          <thead><tr><th>Carga</th><th>Descrição</th><th class="r">Volume</th><th class="r">SKU</th><th>Hora</th></tr></thead>
+          <tbody>${linhas.map(r => `<tr><td><b>${txt(r.carga)}</b></td><td>${txt(r.descricao)}</td><td class="r">${fmtInt(r.volume || 0)}</td><td class="r">${r.sku == null ? 0 : escapeHtml(r.sku)}</td><td>${txt(r.horaDist)}</td></tr>`).join('')}</tbody>
+          <tfoot><tr><td colspan="2">TOTAL ${turno} · Produtivos: ${Number(extras.qtdProdutivos || 0)}</td><td class="r">${fmtInt(volTot)}</td><td class="r">${skuTot}</td><td></td></tr></tfoot>
         </table></div>`;
     };
-    const secRes = `<div class="ppr-sec"><span>Resumo da distribuição</span><small>Turnos com carga distribuída</small></div>` +
-      (turnosAtivos.length ? turnosAtivos.map(blocoTurno).join('') : '<div class="ppr-vazio">Nenhum turno com carga distribuída ainda.</div>');
-
-    secoesDist = secRes;
+    colResumo = `<div class="ppl-col">
+      <div class="ppl-sec"><span>Resumo</span><small>turnos com carga distribuída</small></div>
+      ${turnosAtivos.length ? turnosAtivos.map(blocoTurno).join('') : '<div class="ppl-vazio">Nenhum turno com carga distribuída ainda.</div>'}
+    </div>`;
   }
 
   const { curto, extenso } = todayLabel();
   const d = new Date();
   const hora = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
 
+  /* CSS do layout (criado uma vez) */
+  if(!document.getElementById('pp-lay-css')){
+    const cs = document.createElement('style');
+    cs.id = 'pp-lay-css';
+    cs.textContent = `
+.pp-lay{ font-family:'Segoe UI',Arial,Helvetica,sans-serif; background:#fff; }
+.pp-lay *{ box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+.pp-lay.pp-ret *{ color:inherit; }
+.pp-lay .ppl-fit{ background:#fff; color:#111; }
+.pp-lay .ppl-head{ display:flex; justify-content:space-between; align-items:flex-end; padding-bottom:6px; border-bottom:4px solid #FF8A1F; }
+.pp-lay .ppl-head h1{ margin:0; font-size:26px; font-weight:900; letter-spacing:.03em; line-height:1; color:#111; }
+.pp-lay .ppl-head h1 em{ font-style:normal; color:#FF6A00; }
+.pp-lay .ppl-data{ text-align:right; font-size:12px; font-weight:600; line-height:1.35; color:#333; }
+.pp-lay .ppl-kpis{ display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:8px 0 10px; }
+.pp-lay .ppl-kpi{ border:1px solid #d9d2c8; border-top:4px solid #FF6A00; border-radius:4px; padding:3px 8px 5px; background:#faf7f3; }
+.pp-lay .ppl-kpi .l{ font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:#555; }
+.pp-lay .ppl-kpi .n{ font-size:24px; font-weight:900; line-height:1.1; color:#111; }
+.pp-lay .ppl-kpi .s{ font-size:10px; font-weight:600; color:#555; min-height:12px; }
+.pp-lay .ppl-kpi .b{ height:6px; border-radius:3px; background:#e4ddd3; margin-top:3px; overflow:hidden; }
+.pp-lay .ppl-kpi .b i{ display:block; height:100%; background:#FF6A00; }
+.pp-lay .ppl-kpi.crit.on{ border-top-color:#d62828; background:#fdecec; }
+.pp-lay .ppl-kpi.crit.on .n{ color:#b01e1e; }
+.pp-lay .ppl-main{ display:grid; grid-template-columns:minmax(0,1.75fr) minmax(0,1fr); gap:14px; align-items:start; }
+.pp-lay .ppl-main.solo{ grid-template-columns:minmax(0,1fr); }
+.pp-lay .ppl-sec{ display:flex; justify-content:space-between; align-items:baseline; padding:5px 10px; background:#111; color:#fff; font-size:13px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; border-left:8px solid #FF8A1F; }
+.pp-lay .ppl-sec small{ font-size:10.5px; font-weight:600; letter-spacing:0; text-transform:none; color:#ddd; }
+.pp-lay .ppl-hw{ display:grid; grid-template-columns:1fr; gap:10px; }
+.pp-lay .nc2 .ppl-hw{ grid-template-columns:1fr 1fr; }
+.pp-lay .ppl-hw .ppl-h:nth-child(2){ display:none; }
+.pp-lay .nc2 .ppl-hw .ppl-h:nth-child(2){ display:grid; }
+.pp-lay .ppl-list{ columns:1; column-gap:10px; }
+.pp-lay .nc2 .ppl-list{ columns:2; }
+.pp-lay .ppl-h, .pp-lay .ppl-r{ display:grid; grid-template-columns:44px minmax(0,1fr) 62px 32px 56px 34px; column-gap:7px; align-items:center; }
+.pp-lay .ppl-h{ padding:4px 8px; font-size:9px; font-weight:900; text-transform:uppercase; letter-spacing:.05em; color:#444; border-bottom:2px solid #111; background:#f1ece5; }
+.pp-lay .ppl-r{ padding:4px 8px; border-bottom:1px solid #ddd5ca; border-left:6px solid #FF8A1F; font-size:12px; font-weight:600; break-inside:avoid; page-break-inside:avoid; }
+.pp-lay .ppl-r.ok{ border-left-color:#1f9d55; }
+.pp-lay .ppl-r.pe{ border-left-color:#d62828; }
+.pp-lay .ppl-r.prio{ background:#fff4e0; box-shadow:inset 0 0 0 1.5px #FF8A1F; }
+.pp-lay .ppl-r.crit .d1{ color:#b01e1e; }
+.pp-lay .ppl-r .dk{ text-align:center; font-size:15px; font-weight:900; background:#111; color:#fff; border-radius:5px; padding:2px 0; line-height:1.1; }
+.pp-lay .ppl-r .dk small{ display:block; font-size:7px; font-weight:700; letter-spacing:.06em; color:#FFB866; text-transform:uppercase; }
+.pp-lay .ppl-r .l1{ display:flex; gap:8px; align-items:baseline; min-width:0; }
+.pp-lay .ppl-r .l1 .n{ font-size:15px; font-weight:900; }
+.pp-lay .ppl-r .l1 b:last-child{ font-size:12px; overflow-wrap:anywhere; }
+.pp-lay .ppl-r .l2{ display:flex; gap:7px; align-items:center; margin-top:2px; font-size:10px; color:#444; }
+.pp-lay .ppl-r .l2 em{ font-style:normal; font-weight:800; font-size:9px; padding:1px 7px; border-radius:9px; text-transform:uppercase; letter-spacing:.02em; white-space:nowrap; border:1px solid #9a5200; color:#9a5200; background:#fff0d9; }
+.pp-lay .ppl-r.ok .l2 em{ border-color:#17794a; color:#17794a; background:#e3f6ec; }
+.pp-lay .ppl-r.pe .l2 em{ border-color:#b01e1e; color:#b01e1e; background:#fdecec; }
+.pp-lay .ppl-r .l2 span{ overflow-wrap:anywhere; }
+.pp-lay .ppl-r .pf{ color:#c25400; font-weight:900; }
+.pp-lay .ppl-r .vl{ font-size:15px; font-weight:900; text-align:right; }
+.pp-lay .ppl-r .d1.neg{ font-weight:900; }
+.pp-lay .rel .ppl-h, .pp-lay .rel .ppl-r{ grid-template-columns:minmax(0,1fr) 62px 32px 56px 34px; }
+.pp-lay .rel .ppl-r .dk, .pp-lay .rel .ppl-h span:first-child{ display:none; }
+.pp-lay .ppl-total{ display:flex; justify-content:space-between; align-items:center; margin-top:6px; padding:6px 12px; background:#FF8A1F; color:#111; font-size:12px; font-weight:900; text-transform:uppercase; letter-spacing:.04em; }
+.pp-lay .ppl-total b{ font-size:19px; margin:0 5px 0 12px; }
+.pp-lay .ppl-turno{ margin-top:8px; break-inside:avoid; page-break-inside:avoid; }
+.pp-lay .ppl-turno h4{ margin:0; padding:3px 8px; font-size:12px; font-weight:900; text-transform:uppercase; letter-spacing:.05em; background:#FF8A1F; color:#111; }
+.pp-lay .ppl-tab{ width:100%; border-collapse:collapse; font-size:10.5px; }
+.pp-lay .ppl-tab th{ text-align:left; font-size:8.5px; font-weight:900; text-transform:uppercase; padding:3px 5px; background:#f1ece5; border-bottom:2px solid #111; }
+.pp-lay .ppl-tab td{ padding:2px 5px; border-bottom:1px solid #ddd5ca; font-weight:600; overflow-wrap:anywhere; }
+.pp-lay .ppl-tab .r{ text-align:right; }
+.pp-lay .ppl-tab tr{ break-inside:avoid; page-break-inside:avoid; }
+.pp-lay .ppl-tab tfoot td{ background:#111; color:#fff; font-weight:900; font-size:10.5px; padding:3px 5px; border:0; }
+.pp-lay .ppl-vazio{ padding:8px 4px; font-size:11px; font-style:italic; color:#555; }
+.pp-lay .ppl-foot{ margin-top:8px; font-size:9.5px; font-weight:600; text-align:right; color:#666; }`;
+    document.head.appendChild(cs);
+  }
+
   const area = document.getElementById('piso-print-area');
-  area.className = 'pp-ret' + (modoRelPrint ? ' ppr-rel' : '');
+  area.className = 'pp-ret pp-lay';
   area.removeAttribute('style');
-  area.innerHTML = `<div class="ppr-fit">
-    <div class="ppr-head">
-      <h1>CARGAS NO PISO</h1>
-      <div class="ppr-data">${curto} · ${escapeHtml(extenso)}<br>impresso às ${hora} por ${escapeHtml(currentUser.nome)}</div>
+  area.innerHTML = `<div class="ppl-fit">
+    <div class="ppl-head">
+      <h1>CARGAS <em>NO PISO</em></h1>
+      <div class="ppl-data">${curto} · ${escapeHtml(extenso)}<br>impresso às ${hora} por ${escapeHtml(currentUser.nome)}</div>
     </div>
-    <div class="ppr-kpis">
-      <div class="ppr-kpi"><div class="l">Cargas no piso</div><div class="n">${vis.length}</div><div class="s">${etq.length} etiquetadas · ${naoEtq.length} não etiq.</div><div class="b"><i style="width:${pctDe(etq.length, vis.length)}%"></i></div></div>
-      <div class="ppr-kpi"><div class="l">Volumes etiquetados</div><div class="n">${fmtInt(volEtq)}</div><div class="s">de ${fmtInt(volAll)} · ${pctDe(volEtq, volAll)}%</div><div class="b"><i style="width:${pctDe(volEtq, volAll)}%"></i></div></div>
-      <div class="ppr-kpi"><div class="l">SKU etiquetados</div><div class="n">${fmtInt(skuEtq)}</div><div class="s">de ${fmtInt(skuAll)} · ${pctDe(skuEtq, skuAll)}%</div><div class="b"><i style="width:${pctDe(skuEtq, skuAll)}%"></i></div></div>
-      <div class="ppr-kpi crit ${nCrit > 0 ? 'on' : ''}"><div class="l">Cargas críticas</div><div class="n">${nCrit}</div><div class="s">3 dias ou mais no D-1</div></div>
-      <div class="ppr-kpi"><div class="l">Prioridades</div><div class="n">${nPrio}</div><div class="s">sinalizadas pelo supervisor</div></div>
+    <div class="ppl-kpis">
+      <div class="ppl-kpi"><div class="l">Cargas no piso</div><div class="n">${vis.length}</div><div class="s">${etq.length} etiquetadas · ${naoEtq.length} não etiq.</div><div class="b"><i style="width:${pctDe(etq.length, vis.length)}%"></i></div></div>
+      <div class="ppl-kpi"><div class="l">Volumes etiquetados</div><div class="n">${fmtInt(volEtq)}</div><div class="s">de ${fmtInt(volAll)} · ${pctDe(volEtq, volAll)}%</div><div class="b"><i style="width:${pctDe(volEtq, volAll)}%"></i></div></div>
+      <div class="ppl-kpi"><div class="l">SKU etiquetados</div><div class="n">${fmtInt(skuEtq)}</div><div class="s">de ${fmtInt(skuAll)} · ${pctDe(skuEtq, skuAll)}%</div><div class="b"><i style="width:${pctDe(skuEtq, skuAll)}%"></i></div></div>
+      <div class="ppl-kpi crit ${nCrit > 0 ? 'on' : ''}"><div class="l">Cargas críticas</div><div class="n">${nCrit}</div><div class="s">3 dias ou mais no D-1</div></div>
+      <div class="ppl-kpi"><div class="l">Prioridades</div><div class="n">${nPrio}</div><div class="s">sinalizadas pelo supervisor</div></div>
     </div>
-    ${gruposPrint.map(x => grupo(x.g.titulo, x.lista, x.g.id === 'etq')).join('')}
-    <div class="ppr-total"><span>VOLUME TOTAL</span><span><b>${fmtInt(volAll)}</b>volumes<b>${fmtInt(skuAll)}</b>SKU</span></div>
-    ${secoesDist}
-    <div class="ppr-foot">Supervisão Operacional — Painel CD</div>
+    <div class="ppl-main ${colResumo ? '' : 'solo'}">
+      <div class="ppl-col ${modoRel ? 'rel' : ''}">
+        <div class="ppl-sec"><span>${modoRel ? 'Cargas 100% montadas (relatório)' : 'Cargas no piso'} — ${vis.length}</span><small>mais antigas primeiro</small></div>
+        <div class="ppl-hw">${cab}${cab}</div>
+        <div class="ppl-list">${lista.map(linha).join('')}</div>
+        <div class="ppl-total"><span>Volume total</span><span><b>${fmtInt(volAll)}</b>volumes<b>${fmtInt(skuAll)}</b>SKU</span></div>
+      </div>
+      ${colResumo}
+    </div>
+    <div class="ppl-foot">Supervisão Operacional — Painel CD</div>
   </div>`;
 
-    area.removeAttribute('style');
+  /* mede fora da tela e escolhe a melhor combinação (1 ou 2 colunas de cargas + zoom) para tudo caber em 1 folha A4 paisagem */
   const fit = area.firstElementChild;
-  /* mede fora da tela e reduz um pouco (até 75%) para caber em 1 folha */
   area.style.cssText = 'display:block; position:absolute; left:-99999px; top:0;';
-  let z = 1;
-  for(; z > 0.75; z -= 0.05){ fit.style.width = (1060 / z) + 'px'; if(fit.offsetHeight * z <= 725) break; }
-  fit.style.width = (1060 / z) + 'px'; fit.style.zoom = z;
+  fit.style.zoom = '';
+  const medir = nc => {
+    fit.classList.toggle('nc2', nc === 2);
+    let z = 1;
+    for(; z > 0.35; z -= 0.025){ fit.style.width = (1060 / z) + 'px'; if(fit.offsetHeight * z <= 722) break; }
+    return Math.max(z, 0.35);
+  };
+  const z1 = medir(1);
+  const z2 = vis.length > 8 ? medir(2) : 0;
+  const nc = z2 > z1 ? 2 : 1, z = Math.max(z1, z2);
+  fit.classList.toggle('nc2', nc === 2);
+  fit.style.width = (1060 / z) + 'px';
+  fit.style.zoom = z;
   area.removeAttribute('style');
 
   const velho = document.getElementById('pp-page-style');
@@ -13707,22 +13767,281 @@ window.xConf=()=>{const tem=new Set(pisoData.map(r=>K(r.carga)));const F=pisoRel
   pisoData.push({produtivo:'',doca:'',carga:g.carga,fornecedor:g.fornecedor||'',liberacao:g.recebimento||'',d1:agingDias(g.ref)||0,volume:g.montado,sku:g.skus.size,departamento:'',status:'PENDENTE DE ETIQUETAGEM',obs:''});savePiso();renderAll();e.target.parentNode.remove();}};};
 const pp=document.getElementById('panel-piso');const bc=document.getElementById('btn-colar-piso');if(bc)bc.insertAdjacentHTML('afterend','<button class="pbtn" onclick="xConf()">Conferir Cargas</button>');
 /* consulta e modelos de impressão */
-let F=[];
-window.xCons=()=>{const u=f=>[...new Set(crossRawData.map(f))].sort((a,b)=>String(a).localeCompare(b,'pt',{numeric:true}));
- const sel=(id,t,l)=>`<select id="${id}"><option value="">${t}</option>${l.map(v=>`<option>${E(v)}</option>`).join('')}</select>`;
- const m=modal('Consultar Rel CD SECOS - CROSS',sel('xs','Todos os status',u(r=>r.status))+sel('xl','Todas as lojas',u(r=>lojaImpressa(r.destino)))+sel('xf','Todos os fornecedores',u(r=>r.fornecedor))+'<div>Modelos de impressão: <button data-m="1">1 · Grande</button><button data-m="2">2 · Por loja</button><button data-m="3">3 · Cartões</button></div><div id="xr"></div>');
- const val=id=>m.querySelector('#'+id).value;
- const run=()=>{F=crossRawData.filter(r=>(!val('xs')||r.status===val('xs'))&&(!val('xl')||lojaImpressa(r.destino)===val('xl'))&&(!val('xf')||r.fornecedor===val('xf')));
-  m.querySelector('#xr').innerHTML=`<p>${F.length} linhas${F.length>500?' (mostrando 500)':''}</p>`+tab(F.slice(0,500));};
- m.onchange=run;m.onclick=e=>{if(e.target.dataset.m)prev(e.target.dataset.m);};run();};
-const C=[['Status','status'],['Loja','destino'],['Cód','cod'],['Descrição','descricao'],['Qtd','qtd'],['Carga','carga'],['Fornecedor','fornecedor']];
-const tab=L=>'<table><thead><tr>'+C.map(c=>`<th>${c[0]}</th>`).join('')+'</tr></thead>'+L.map(r=>'<tr class="'+(/^montad/i.test(r.status)?'mt':'')+'">'+C.map(c=>`<td>${E(r[c[1]])}</td>`).join('')+'</tr>').join('')+'</table>';
-function prev(n){const w=window.open('','_blank');if(!w)return;
- const S=[...F].sort((a,b)=>lojaImpressa(a.destino).localeCompare(lojaImpressa(b.destino),'pt',{numeric:true}));
- let body=tab(S);
- if(n==2)body=[...new Set(S.map(r=>lojaImpressa(r.destino)))].map(l=>`<section><h1>LOJA ${E(l)}</h1><table><tr><th>Cód</th><th>Descrição</th><th>Qtd</th><th>Carga</th><th>✓</th></tr>${S.filter(r=>lojaImpressa(r.destino)===l).map(r=>`<tr><td>${E(r.cod)}</td><td>${E(r.descricao)}</td><td class="q">${E(r.qtd)}</td><td>${E(r.carga)}</td><td>☐</td></tr>`).join('')}</table></section>`).join('');
- if(n==3)body='<div class="g">'+S.map(r=>`<div class="c"><b>LOJA ${E(lojaImpressa(r.destino))}</b><span>${E(r.qtd)}</span><br>${E(r.cod)} · ${E(r.descricao)}<br><small>${E(r.carga)} · ${E(r.fornecedor)}</small></div>`).join('')+'</div>';
- w.document.write(`<meta charset="utf-8"><style>@page{size:A4 ${n==1?'landscape':'portrait'};margin:8mm}body{font:bold 16px Arial}table{width:100%;border-collapse:collapse}td,th{border:1.5px solid #000;padding:6px}section{break-after:page}h1{font-size:44px;margin:0 0 8px}.q{font-size:26px;text-align:center}.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.c{border:2px solid #000;border-radius:12px;padding:10px;break-inside:avoid}.c b{font-size:28px}.c span{float:right;font-size:38px}@media print{button{display:none}}</style><button onclick="print()">Imprimir este modelo</button>${body}`);w.document.close();}
+let F=[],FS='',FO=false;   // F = linhas filtradas · FS = resumo dos filtros · FO = usuário ordenou por alguma coluna
+const fq=n=>Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:3});
+/* todas as colunas do relatório (g = valor exibido · s = valor para ordenar) */
+const XC=[
+ {k:'agrupadora',t:'Agrupadora'},
+ {k:'master',t:'Master'},
+ {k:'status',t:'Status'},
+ {k:'loja',t:'Loja',g:r=>lojaImpressa(r.destino)},
+ {k:'cod',t:'Cód'},
+ {k:'descricao',t:'Descrição'},
+ {k:'emb',t:'Emb.',g:r=>r.embalagem||r.embl||''},
+ {k:'qtd',t:'Qtd',g:r=>fq(r.qtd),s:r=>Number(r.qtd)||0},
+ {k:'carga',t:'Carga'},
+ {k:'fornecedor',t:'Fornecedor'},
+ {k:'recebimento',t:'Recebimento',s:r=>{const d=parseDataBR(r.recebimento);return d?d.getTime():0;}},
+ {k:'aging',t:'Aging',g:r=>{try{return agingLabel(r);}catch(e){return r.aging||'';}},s:r=>{try{const n=agingDias(r);return n==null?-1e9:n;}catch(e){return 0;}}},
+ {k:'pedido',t:'Pedido',g:r=>r.pedido||r.caminho||''}
+];
+const xv=(r,c)=>{const v=c.g?c.g(r):r[c.k];return v==null?'':String(v).trim();};
+const XCSS=`<style>
+#xm #xbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}
+#xm #xbar input{flex:1 1 240px;max-width:380px;margin:3px;background:#fff;color:#111;border:1px solid #cfc7bd;font-weight:400;cursor:text}
+#xm #xbar .xclr{background:#fff;border:1px solid #888}
+#xm #xinfo{font-weight:700;color:#444}
+#xm #xbar .xmod{margin-left:auto;display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-weight:700}
+#xm #xtw{overflow:auto;max-height:calc(94vh - 190px);border:1px solid #d5cfc7;border-radius:10px;background:#fff}
+#xm #xt{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+#xm #xt th{position:sticky;top:0;z-index:2;background:#1b1b1b!important;color:#fff!important;text-align:left;padding:0!important;border:0!important;border-right:1px solid #3a3a3a!important;white-space:nowrap;font-size:12px;letter-spacing:.02em}
+#xm #xt th div{display:flex;align-items:center;gap:4px;padding:7px 5px 7px 10px}
+#xm #xt th span{cursor:pointer;flex:1;user-select:none}
+#xm #xt th.on{background:#f28c28!important;color:#111!important}
+#xm #xt th button.xf{margin:0;padding:1px 6px;border-radius:5px;border:1px solid #777;background:#333;color:#fff;font-size:11px;line-height:1.4}
+#xm #xt th.on button.xf{background:#111;border-color:#111;color:#f28c28}
+#xm #xt tr td{padding:6px 10px!important;border:0!important;border-bottom:1px solid #ece7e0!important;border-radius:0!important;background:#fff!important;color:#1b1b1b!important;vertical-align:top;font-size:13px;font-weight:400;text-align:left;white-space:normal}
+#xm #xt tr:nth-child(even) td{background:#faf7f3!important}
+#xm #xt tr td:first-child{border-left:0!important}
+#xm #xt tr td.q{text-align:right;font-weight:700;font-size:14px;white-space:nowrap}
+#xm #xt tr td.nw{white-space:nowrap}
+#xm #xt .bd{display:inline-block;padding:1px 9px;border-radius:10px;font-size:11.5px;font-weight:700;border:1px solid #999;background:#eee;white-space:nowrap}
+#xm #xt .bd.g{background:#d4f2dd;border-color:#2e9e5b;color:#17794a}
+#xm #xt .bd.o{background:#ffe9cc;border-color:#f28c28;color:#9a5200}
+#xm #xt .bd.b{background:#dbe8fb;border-color:#2b6cd4;color:#1b4a9a}
+#xm #xfm{position:fixed;z-index:100001;width:272px;background:#fff;color:#111;border:1px solid #aaa;border-radius:10px;box-shadow:0 10px 32px #0007;padding:8px;font-size:13px}
+#xm #xfm button{display:block;width:100%;text-align:left;margin:0 0 4px;padding:6px 9px;background:#f4f1ec;border:1px solid #d8d0c5;font-weight:600;border-radius:7px}
+#xm #xfm input.xs{width:100%;margin:2px 0 0;padding:6px 8px;background:#fff;border:1px solid #bbb;font-weight:400;cursor:text}
+#xm #xfm .xl{max-height:240px;overflow:auto;border:1px solid #ddd;border-radius:6px;margin:6px 0;padding:4px}
+#xm #xfm label{display:flex;gap:7px;align-items:center;padding:3px 4px;cursor:pointer;font-weight:400;border-radius:4px}
+#xm #xfm label:hover{background:#faf1e4}
+#xm #xfm label small{margin-left:auto;color:#777}
+#xm #xfm input[type=checkbox]{margin:0;padding:0;width:15px;height:15px;accent-color:#f28c28}
+#xm #xfm .xfoot{display:flex;gap:4px}
+#xm #xfm .xfoot button{margin:0;text-align:center;flex:1}
+#xm #xfm .xfoot button.ok{background:#f28c28;border-color:#f28c28}
+#xm #xfm .xnote{font-size:11px;color:#777;padding:2px 4px}
+</style>`;
+window.xCons=()=>{
+ const R=crossRawData.map(r=>({r,v:XC.map(c=>xv(r,c))}));
+ const S={flt:{},ord:null,q:''};     // flt[i] = conjunto de valores permitidos da coluna i
+ const m=modal('Consultar Rel CD SECOS - CROSS',XCSS+
+  '<div id="xbar"><input id="xq" type="search" placeholder="Buscar em todas as colunas…" autocomplete="off"><button class="xclr" data-a="limpar">✕ Limpar filtros</button><span id="xinfo"></span>'+
+  '<span class="xmod">Imprimir: <button data-m="1">1 · Relatório</button><button data-m="2">2 · Checklist por loja</button><button data-m="3">3 · Cartões</button></span></div>'+
+  '<div id="xtw"><table id="xt"></table></div>');
+ const fechar=()=>{const x=m.querySelector('#xfm');if(x)x.remove();};
+ const TOP=1000;
+ let tq=0;
+ const resumoFlt=()=>{const p=[];XC.forEach((c,i)=>{const s=S.flt[i];if(!s)return;const a=[...s];p.push(c.t+': '+(a.length===0?'(nenhum)':a.length<=3?a.map(x=>x===''?'(vazio)':x).join(', '):a.length+' valores'));});
+  if(S.q)p.push('Busca: "'+S.q+'"');return p.join(' · ');};
+ const run=()=>{
+  const q=S.q.trim().toLowerCase();
+  let L=R.filter(o=>XC.every((c,i)=>!S.flt[i]||S.flt[i].has(o.v[i]))&&(!q||o.v.some(x=>x.toLowerCase().includes(q))));
+  if(S.ord){const i=S.ord.i,c=XC[i],d=S.ord.d;
+   L=L.slice().sort((a,b)=>c.s?(c.s(a.r)-c.s(b.r))*d:cmpNat(a.v[i],b.v[i])*d);}
+  F=L.map(o=>o.r);FS=resumoFlt();FO=!!S.ord;
+  const head='<thead><tr>'+XC.map((c,i)=>`<th class="${S.flt[i]?'on':''}"><div><span data-s="${i}" title="Clique para ordenar">${c.t}${S.ord&&S.ord.i===i?(S.ord.d>0?' ↑':' ↓'):''}</span><button class="xf" data-f="${i}" title="Filtrar ${E(c.t)}">${S.flt[i]?'▼':'▾'}</button></div></th>`).join('')+'</tr></thead>';
+  const cel=(c,i,o)=>{const v=o.v[i];
+   if(c.k==='status')return `<td><span class="bd ${/MONTAD/i.test(v)?'g':/AGRUPAD/i.test(v)?'o':''}">${E(v)}</span></td>`;
+   if(c.k==='pedido')return `<td><span class="bd ${/CROSS/i.test(v)?'b':''}">${E(v)}</span></td>`;
+   if(c.k==='qtd')return `<td class="q">${E(v)}</td>`;
+   if(c.k==='descricao'||c.k==='fornecedor')return `<td>${E(v)}</td>`;
+   return `<td class="nw">${E(v)}</td>`;};
+  m.querySelector('#xt').innerHTML=head+'<tbody>'+L.slice(0,TOP).map(o=>'<tr>'+XC.map((c,i)=>cel(c,i,o)).join('')+'</tr>').join('')+'</tbody>';
+  const tot=L.reduce((s,o)=>s+(Number(o.r.qtd)||0),0);
+  m.querySelector('#xinfo').textContent=fmtInt(L.length)+' de '+fmtInt(R.length)+' linhas · Qtd total: '+fq(tot)+(L.length>TOP?' (mostrando as primeiras '+fmtInt(TOP)+' — use os filtros; a impressão leva todas)':'');
+ };
+ /* menu de filtro da coluna, no estilo Excel */
+ const abrir=(i,btn)=>{
+  fechar();
+  const base=R.filter(o=>XC.every((c,j)=>j===i||!S.flt[j]||S.flt[j].has(o.v[j])));
+  const cnt=new Map();base.forEach(o=>cnt.set(o.v[i],(cnt.get(o.v[i])||0)+1));
+  const c=XC[i];
+  let vals=[...cnt.keys()];
+  if(c.s){const mp=new Map();base.forEach(o=>{if(!mp.has(o.v[i]))mp.set(o.v[i],c.s(o.r));});vals.sort((a,b)=>mp.get(a)-mp.get(b));}
+  else vals.sort(cmpNat);
+  let sel=S.flt[i]?new Set([...S.flt[i]].filter(v=>cnt.has(v))):new Set(vals);
+  let antes=null,mostra=vals,busca='';
+  const mn=document.createElement('div');mn.id='xfm';
+  mn.innerHTML='<button data-o="asc">↑ Ordenar de A a Z (menor → maior)</button><button data-o="desc">↓ Ordenar de Z a A (maior → menor)</button>'+
+   '<input class="xs" type="search" placeholder="Pesquisar…" autocomplete="off"><div class="xl"></div><div class="xnote"></div>'+
+   '<div class="xfoot"><button class="ok" data-o="ok">OK</button><button data-o="cancel">Cancelar</button><button data-o="clear">Limpar</button></div>';
+  m.appendChild(mn);
+  const rc=btn.getBoundingClientRect();
+  mn.style.left=Math.max(8,Math.min(rc.left,innerWidth-286))+'px';
+  mn.style.top=Math.min(rc.bottom+4,innerHeight-420>0?innerHeight-420:rc.bottom+4)+'px';
+  const lst=mn.querySelector('.xl'),nota=mn.querySelector('.xnote');
+  const desenha=()=>{
+   const q=busca.toLowerCase();
+   mostra=vals.filter(v=>!q||(v===''?'(vazio)':v).toLowerCase().includes(q));
+   const MAXV=400,vis=mostra.slice(0,MAXV);
+   const todos=mostra.length>0&&mostra.every(v=>sel.has(v));
+   lst.innerHTML=`<label><input type="checkbox" data-t="1" ${todos?'checked':''}> <b>(Selecionar tudo)</b><small>${fmtInt(mostra.length)}</small></label>`+
+    vis.map((v,n)=>`<label><input type="checkbox" data-n="${n}" ${sel.has(v)?'checked':''}> <span>${v===''?'(Vazio)':E(v)}</span><small>${fmtInt(cnt.get(v))}</small></label>`).join('');
+   nota.textContent=mostra.length>MAXV?'Mostrando '+MAXV+' de '+fmtInt(mostra.length)+' — pesquise para achar o resto.':'';
+   mn._vis=vis;
+  };
+  desenha();
+  mn.addEventListener('change',e=>{const t=e.target;
+   if(t.dataset.t){mostra.forEach(v=>t.checked?sel.add(v):sel.delete(v));desenha();}
+   else if(t.dataset.n!==undefined){const v=mn._vis[+t.dataset.n];t.checked?sel.add(v):sel.delete(v);
+    const todos=mostra.every(x=>sel.has(x));const g=lst.querySelector('[data-t]');if(g)g.checked=todos;}
+  });
+  mn.addEventListener('input',e=>{if(!e.target.classList.contains('xs'))return;
+   busca=e.target.value;
+   if(busca&&!antes)antes=new Set(sel);
+   if(busca){sel=new Set(vals.filter(v=>(v===''?'(vazio)':v).toLowerCase().includes(busca.toLowerCase())));}
+   else if(antes){sel=antes;antes=null;}
+   desenha();});
+  mn.addEventListener('click',e=>{const o=e.target.dataset.o;if(!o)return;e.stopPropagation();
+   if(o==='asc'||o==='desc'){S.ord={i,d:o==='asc'?1:-1};fechar();run();return;}
+   if(o==='cancel'){fechar();return;}
+   if(o==='clear'){delete S.flt[i];fechar();run();return;}
+   if(o==='ok'){if(vals.every(v=>sel.has(v)))delete S.flt[i];else S.flt[i]=new Set(sel);fechar();run();}
+  });
+  mn.querySelector('.xs').focus();
+ };
+ m.onclick=e=>{const t=e.target,d=t.dataset||{};
+  if(d.m){fechar();prev(d.m);return;}
+  if(d.a==='limpar'){S.flt={};S.q='';S.ord=null;m.querySelector('#xq').value='';fechar();run();return;}
+  if(d.f!==undefined){abrir(+d.f,t);return;}
+  if(d.s!==undefined){const i=+d.s;S.ord=(S.ord&&S.ord.i===i)?(S.ord.d>0?{i,d:-1}:null):{i,d:1};fechar();run();return;}
+  if(!t.closest('#xfm'))fechar();};
+ m.oninput=e=>{if(e.target.id==='xq'){S.q=e.target.value;clearTimeout(tq);tq=setTimeout(run,180);}};
+ run();
+};
+/* ---------- 3 modelos de impressão (cada um com seu visual) ---------- */
+const hoje=()=>{const d=new Date();return d.toLocaleDateString('pt-BR')+' · '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});};
+const XBASE=`*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font-family:'Segoe UI',Arial,Helvetica,sans-serif;color:#1b1b1b;background:#e9e6e1}
+.xbar{position:sticky;top:0;z-index:9;display:flex;gap:12px;align-items:center;padding:10px 16px;background:#1b1b1b;color:#f28c28;font-size:14px}
+.xbar span{color:#bbb;font-size:12px;flex:1}
+.xbar button{background:#f28c28;border:0;border-radius:8px;padding:9px 16px;font-weight:700;font-size:14px;cursor:pointer}
+.r{text-align:right}
+@media print{body{background:#fff}.xbar{display:none}}`;
+function xAbrir(titulo,css,corpo){
+ const w=window.open('','_blank');if(!w){showToast('Permita pop-ups para imprimir.',true);return;}
+ w.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+E(titulo)+'</title><style>'+XBASE+css+'</style></head><body><div class="xbar"><b>'+E(titulo)+'</b><span>Confira a prévia e clique em imprimir</span><button onclick="print()">🖨 Imprimir este modelo</button></div>'+corpo+'</body></html>');
+ w.document.close();
+}
+const lj=r=>lojaImpressa(r.destino);
+const emb=r=>r.embalagem||r.embl||'';
+const pedTxt=r=>r.pedido||r.caminho||'';
+function prev(n){
+ if(!F.length){showToast('Nenhuma linha para imprimir com estes filtros.',true);return;}
+ /* sem ordenação escolhida na tela: agrupa por loja (Loja → Carga → Cód) */
+ const S=FO?F.slice():F.slice().sort((a,b)=>cmpNat(lj(a),lj(b))||cmpNat(a.carga,b.carga)||cmpNat(a.cod,b.cod));
+ const lojas=[...new Set(S.map(lj))],cargas=new Set(S.map(r=>r.carga)),tq=S.reduce((s,r)=>s+(Number(r.qtd)||0),0);
+ const filtro=FS||'Sem filtros — relatório completo';
+ const stCls=r=>/MONTAD/i.test(r.status)?'g':/AGRUPAD/i.test(r.status)?'o':'';
+ const pdCls=r=>/CROSS/i.test(pedTxt(r))?'b':'';
+ const porLoja=()=>{const mp=new Map();S.forEach(r=>{const k=lj(r);if(!mp.has(k))mp.set(k,[]);mp.get(k).push(r);});return mp;};
+
+ /* ===== MODELO 1 · RELATÓRIO (A4 paisagem) — corporativo, faixa de título, indicadores e tabela agrupada por loja ===== */
+ if(n==1){
+  const agr=!FO;
+  const cols=agr?['Carga','Fornecedor','Cód','Descrição','Emb.','Qtd','Status','Pedido']:['Loja','Carga','Fornecedor','Cód','Descrição','Emb.','Qtd','Status','Pedido'];
+  const linha=r=>'<tr>'+(agr?'':`<td class="b">${E(lj(r))}</td>`)+`<td class="b">${E(r.carga)}</td><td>${E(r.fornecedor)}</td><td>${E(r.cod)}</td><td>${E(r.descricao)}</td><td>${E(emb(r))}</td><td class="r q">${fq(r.qtd)}</td><td><i class="p ${stCls(r)}">${E(r.status)}</i></td><td><i class="p ${pdCls(r)}">${E(pedTxt(r))}</i></td></tr>`;
+  let tb='';
+  if(agr){porLoja().forEach((L,k)=>{tb+=`<tr class="gp"><td colspan="${cols.length}"><b>LOJA ${E(k)}</b><span>${fmtInt(L.length)} itens · ${fq(L.reduce((s,r)=>s+(Number(r.qtd)||0),0))} un</span></td></tr>`+L.map(linha).join('');});}
+  else tb=S.map(linha).join('');
+  const css=`@page{size:A4 landscape;margin:10mm 9mm 13mm}
+@page{@bottom-left{content:"CD Secos · Supervisão Operacional";font:8px Arial;color:#888}@bottom-right{content:"Página " counter(page) " de " counter(pages);font:8px Arial;color:#888}}
+.paper{width:297mm;margin:14px auto;padding:10mm 9mm;background:#fff;box-shadow:0 2px 14px #0003}
+@media print{.paper{width:auto;margin:0;padding:0;box-shadow:none}}
+.hd{display:flex;justify-content:space-between;align-items:center;background:#1b1b1b;color:#fff;padding:12px 16px;border-bottom:5px solid #f28c28}
+.hd .lg{display:flex;align-items:center;gap:12px}.hd .lg i{width:12px;height:42px;background:#f28c28;border-radius:3px}
+.hd small{display:block;color:#f6b26b;font-size:10px;letter-spacing:.14em;font-weight:700}
+.hd h1{margin:2px 0 0;font-size:24px;letter-spacing:.01em}
+.hd .mt{text-align:right;font-size:11px;color:#ddd;max-width:46%}.hd .mt b{display:block;color:#fff;font-size:14px;margin-bottom:2px}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.kp div{border:1px solid #ddd;border-top:4px solid #f28c28;border-radius:4px;padding:6px 12px;background:#faf7f3}
+.kp small{display:block;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#777;font-weight:700}.kp b{font-size:22px}
+table{width:100%;border-collapse:collapse;font-size:11px}
+thead{display:table-header-group}tfoot{display:table-row-group}
+th{background:#f28c28;color:#111;text-align:left;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;padding:6px 7px;border-bottom:2px solid #1b1b1b}
+td{padding:4px 7px;border-bottom:1px solid #e4dfd8;vertical-align:top}
+tbody tr:nth-child(even) td{background:#faf8f5}
+tr{break-inside:avoid}
+td.b{font-weight:700}.q{font-weight:700;font-size:12px;white-space:nowrap}
+tr.gp td{background:#2a2a2a!important;color:#fff;padding:5px 8px;border:0;break-after:avoid}
+tr.gp b{color:#f6b26b;letter-spacing:.06em;font-size:12px}tr.gp span{float:right;font-size:10.5px;color:#ddd}
+tr.tot td{background:#1b1b1b!important;color:#fff;font-weight:700;font-size:12px;padding:7px 8px}
+.p{display:inline-block;font-style:normal;font-size:9.5px;font-weight:700;padding:1px 8px;border-radius:9px;border:1px solid #999;background:#eee;white-space:nowrap}
+.p.g{background:#d4f2dd;border-color:#2e9e5b;color:#17794a}.p.o{background:#ffe9cc;border-color:#f28c28;color:#9a5200}.p.b{background:#dbe8fb;border-color:#2b6cd4;color:#1b4a9a}`;
+  const corpo=`<div class="paper"><div class="hd"><div class="lg"><i></i><div><small>CD SECOS · SUPERVISÃO OPERACIONAL</small><h1>Relatório de Itens · Cross</h1></div></div><div class="mt"><b>${hoje()}</b>${E(filtro)}</div></div>
+   <div class="kp"><div><small>Linhas</small><b>${fmtInt(S.length)}</b></div><div><small>Lojas</small><b>${fmtInt(lojas.length)}</b></div><div><small>Cargas</small><b>${fmtInt(cargas.size)}</b></div><div><small>Quantidade total</small><b>${fq(tq)}</b></div></div>
+   <table><thead><tr>${cols.map((c,i)=>`<th class="${c==='Qtd'?'r':''}">${c}</th>`).join('')}</tr></thead><tbody>${tb}</tbody>
+   <tfoot><tr class="tot"><td colspan="${cols.length-3}">TOTAL GERAL · ${fmtInt(S.length)} linhas</td><td class="r">${fq(tq)}</td><td colspan="2"></td></tr></tfoot></table></div>`;
+  xAbrir('Modelo 1 · Relatório',css,corpo);return;
+ }
+
+ /* ===== MODELO 2 · CHECKLIST POR LOJA (A4 retrato) — uma folha por loja, para separar e assinar ===== */
+ if(n==2){
+  const css=`@page{size:A4 portrait;margin:9mm}
+.paper{width:210mm;margin:14px auto}
+@media print{.paper{width:auto;margin:0}}
+section{background:#fff;padding:9mm;margin-bottom:14px;box-shadow:0 2px 14px #0003;break-after:page;min-height:277mm;position:relative}
+section:last-child{break-after:auto}
+@media print{section{box-shadow:none;margin:0;padding:0;min-height:0}}
+.top{display:flex;align-items:stretch;border:3px solid #1b1b1b;border-radius:10px;overflow:hidden}
+.num{background:#1b1b1b;color:#fff;text-align:center;padding:8px 22px;min-width:130px}
+.num small{display:block;font-size:12px;letter-spacing:.3em;color:#f6b26b;font-weight:700}.num b{font-size:62px;line-height:1}
+.tt{flex:1;padding:10px 16px;display:flex;flex-direction:column;justify-content:center}
+.tt h1{margin:0;font-size:24px;text-transform:uppercase;letter-spacing:.04em}.tt p{margin:3px 0 0;font-size:11px;color:#666}
+.st{display:flex;border-left:3px solid #1b1b1b}.st div{padding:8px 16px;text-align:center;border-right:1px solid #ccc;display:flex;flex-direction:column;justify-content:center}
+.st div:last-child{border-right:0}.st b{font-size:26px}.st small{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#777;font-weight:700}
+.meta{margin:8px 0 10px;font-size:10px;color:#666;display:flex;justify-content:space-between}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+thead{display:table-header-group}
+th{border-top:2px solid #1b1b1b;border-bottom:2px solid #1b1b1b;padding:6px 7px;text-align:left;font-size:10px;letter-spacing:.08em;text-transform:uppercase;background:#f1ede7}
+td{padding:9px 7px;border-bottom:1px solid #bbb;vertical-align:middle}
+tr{break-inside:avoid}
+td.ck{width:34px;text-align:center}td.ck i{display:inline-block;width:20px;height:20px;border:2.5px solid #1b1b1b;border-radius:4px}
+td.cd{font-weight:700;white-space:nowrap}
+td.q{width:84px;text-align:center}td.q b{display:inline-block;min-width:62px;padding:3px 8px;border:2.5px solid #1b1b1b;border-radius:7px;font-size:18px}
+td small{display:block;color:#777;font-size:10px}
+.ass{display:grid;grid-template-columns:1.2fr 1.2fr .8fr;gap:22px;margin-top:26px;break-inside:avoid}
+.ass div{border-top:1.5px solid #1b1b1b;padding-top:4px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#555}`;
+  let corpo='<div class="paper">';
+  porLoja().forEach((L,k)=>{
+   const q=L.reduce((s,r)=>s+(Number(r.qtd)||0),0),cg=new Set(L.map(r=>r.carga)).size;
+   corpo+=`<section><div class="top"><div class="num"><small>LOJA</small><b>${E(k)}</b></div><div class="tt"><h1>Checklist de separação</h1><p>Rel CD SECOS · Cross · ${hoje()}</p></div><div class="st"><div><b>${fmtInt(L.length)}</b><small>itens</small></div><div><b>${fq(q)}</b><small>unidades</small></div><div><b>${cg}</b><small>cargas</small></div></div></div>
+   <div class="meta"><span>${E(filtro)}</span><span>Emitido em ${hoje()}</span></div>
+   <table><thead><tr><th>OK</th><th>Cód</th><th>Descrição</th><th>Emb.</th><th class="r" style="text-align:center">Qtd</th><th>Carga</th></tr></thead><tbody>${L.map(r=>`<tr><td class="ck"><i></i></td><td class="cd">${E(r.cod)}</td><td>${E(r.descricao)}<small>${E(r.fornecedor)}</small></td><td>${E(emb(r))}</td><td class="q"><b>${fq(r.qtd)}</b></td><td class="cd">${E(r.carga)}</td></tr>`).join('')}</tbody></table>
+   <div class="ass"><div>Separado por</div><div>Conferido por</div><div>Data / hora</div></div></section>`;
+  });
+  corpo+='</div>';
+  xAbrir('Modelo 2 · Checklist por loja',css,corpo);return;
+ }
+
+ /* ===== MODELO 3 · CARTÕES (A4 retrato) — cartões recortáveis, loja e quantidade em destaque ===== */
+ const css=`@page{size:A4 portrait;margin:8mm}
+.paper{width:210mm;margin:14px auto;padding:8mm;background:#fff;box-shadow:0 2px 14px #0003}
+@media print{.paper{width:auto;margin:0;padding:0;box-shadow:none}}
+.ht{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px solid #f28c28;padding-bottom:5px;margin-bottom:9px}
+.ht h1{margin:0;font-size:18px;letter-spacing:.05em;text-transform:uppercase}.ht span{font-size:10px;color:#666}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.c{border:1.5px dashed #888;border-radius:11px;overflow:hidden;break-inside:avoid;background:#fff}
+.ct{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:#f28c28;color:#111}
+.c.x .ct{background:#1f3a5f;color:#fff}
+.ct .l small{display:block;font-size:9px;letter-spacing:.25em;font-weight:700;opacity:.8}.ct .l b{font-size:36px;line-height:1}
+.ct .qt{background:#fff;color:#111;border-radius:50px;padding:3px 14px;text-align:center;min-width:82px}
+.ct .qt b{font-size:28px;line-height:1.1;display:block}.ct .qt small{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#777;font-weight:700}
+.cb{padding:8px 12px 6px}
+.cd{display:inline-block;background:#1b1b1b;color:#fff;font:700 12px 'Consolas','Courier New',monospace;padding:1px 8px;border-radius:5px}
+.ds{font-size:14px;font-weight:700;margin:5px 0 4px;line-height:1.2;min-height:34px}
+.mt{display:flex;gap:6px;flex-wrap:wrap;font-size:10.5px;color:#444}.mt span{background:#f1ede7;border-radius:5px;padding:1px 7px}
+.fn{font-size:10.5px;color:#666;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cf{display:flex;align-items:center;gap:5px;padding:5px 12px 8px}
+.cf .cx{margin-left:auto;width:22px;height:22px;border:2.5px solid #1b1b1b;border-radius:5px}
+.p{display:inline-block;font-style:normal;font-size:9.5px;font-weight:700;padding:1px 8px;border-radius:9px;border:1px solid #999;background:#eee}
+.p.g{background:#d4f2dd;border-color:#2e9e5b;color:#17794a}.p.o{background:#ffe9cc;border-color:#f28c28;color:#9a5200}.p.b{background:#dbe8fb;border-color:#2b6cd4;color:#1b4a9a}`;
+ const cards=S.map(r=>`<div class="c ${/CROSS/i.test(pedTxt(r))?'x':''}"><div class="ct"><div class="l"><small>LOJA</small><b>${E(lj(r))}</b></div><div class="qt"><b>${fq(r.qtd)}</b><small>unid.</small></div></div>
+  <div class="cb"><span class="cd">${E(r.cod)}</span><div class="ds">${E(r.descricao)}</div><div class="mt"><span>Emb. ${E(emb(r))||'—'}</span><span>Carga ${E(r.carga)}</span></div><div class="fn">${E(r.fornecedor)}</div></div>
+  <div class="cf"><i class="p ${stCls(r)}">${E(r.status)}</i><i class="p ${pdCls(r)}">${E(pedTxt(r))}</i><span class="cx"></span></div></div>`).join('');
+ xAbrir('Modelo 3 · Cartões',css,`<div class="paper"><div class="ht"><h1>Cartões de conferência · Rel CD SECOS</h1><span>${hoje()} · ${fmtInt(S.length)} cartões · ${E(filtro)}</span></div><div class="g">${cards}</div></div>`);
+}
 const tb=document.getElementById('rel-toolbar');if(tb)tb.insertAdjacentHTML('beforeend','<button class="xb" onclick="xCons()">📑 Consultar Rel CD SECOS - CROSS</button>');
 /* copiar no formato original */
 const pc=parseCrossPaste;parseCrossPaste=function(raw){const r=pc(raw);try{if(r.length)localStorage.setItem('xraw',JSON.stringify({n:r.length,k:r[0].master+'|'+r[r.length-1].master,raw}));}catch(e){}return r;};
@@ -13836,5 +14155,157 @@ new MutationObserver(go).observe(document.body,{childList:true,subtree:true,attr
 #app .sep-bloco{max-width:100%;overflow-x:auto}
 #app .sep-bloco input,#app .sep-bloco select{width:100%}
 }</style>
+<style id="avdist-css">
+#avdist{ display:none; position:fixed; z-index:260; left:50%; top:50%; transform:translate(-50%,-50%); width:min(600px,94vw); max-height:88vh; flex-direction:column;
+  background:var(--panel,#0e0e0e); color:var(--text,#f3eedf); border:2px solid var(--band,#FF8A1F); border-radius:10px; box-shadow:0 18px 60px rgba(0,0,0,.75); font-family:'Inter',Arial,sans-serif; }
+#avdist.open{ display:flex; }
+#avdist .av-head{ display:flex; align-items:flex-start; gap:12px; padding:14px 16px; background:var(--band,#FF8A1F); color:#000; border-radius:8px 8px 0 0; cursor:move; user-select:none; touch-action:none; }
+#avdist .av-ico{ font-size:1.7rem; line-height:1; }
+#avdist .av-head h3{ margin:0; font:700 1.08rem 'Oswald',Arial,sans-serif; letter-spacing:.03em; text-transform:uppercase; }
+#avdist .av-head p{ margin:3px 0 0; font-size:.8rem; font-weight:600; opacity:.85; }
+#avdist .av-x{ margin-left:auto; background:rgba(0,0,0,.15); border:0; color:#000; width:30px; height:30px; border-radius:50%; font-size:1.1rem; font-weight:700; cursor:pointer; flex:0 0 auto; }
+#avdist .av-body{ padding:12px 16px 4px; overflow-y:auto; }
+#avdist .av-sub{ font-size:.78rem; color:var(--text-dim,#a89d92); margin:0 0 8px; text-transform:uppercase; letter-spacing:.06em; font-weight:700; }
+#avdist .av-lista{ display:flex; flex-direction:column; gap:7px; }
+#avdist label.av-item{ display:grid; grid-template-columns:24px 1fr auto; gap:10px; align-items:center; padding:9px 11px; background:#150f0a; border:1px solid var(--line,#2c2218); border-left:5px solid var(--band-strong,#FF6A00); border-radius:6px; cursor:pointer; }
+#avdist label.av-item.crit{ border-left-color:#ff4d4d; }
+#avdist label.av-item:has(input:checked){ background:#2a1a08; border-color:var(--band,#FF8A1F); }
+#avdist label.av-item input{ width:20px; height:20px; accent-color:#FF8A1F; margin:0; }
+#avdist .av-t{ font-weight:700; font-size:1rem; }
+#avdist .av-t small{ font-weight:600; color:var(--text-dim,#a89d92); margin-left:6px; }
+#avdist .av-f{ font-size:.85rem; color:var(--text,#f3eedf); overflow-wrap:anywhere; }
+#avdist .av-m{ text-align:right; font-size:.78rem; color:var(--text-dim,#a89d92); line-height:1.35; white-space:nowrap; }
+#avdist .av-m b{ color:var(--text,#f3eedf); font-size:.95rem; }
+#avdist .av-crit{ color:#ff7b6f; font-weight:700; font-size:.72rem; text-transform:uppercase; }
+#avdist .av-vazio{ padding:18px 8px; text-align:center; color:var(--text-dim,#a89d92); font-style:italic; }
+#avdist .av-prod{ margin:10px 0 0; padding:10px 12px; border:1px dashed var(--band,#FF8A1F); border-radius:6px; font-size:.84rem; display:none; }
+#avdist .av-prod.on{ display:block; }
+#avdist .av-prod input{ width:90px; margin-left:8px; padding:6px 8px; background:var(--input-bg,#080808); border:1px solid var(--line,#2c2218); color:var(--text,#f3eedf); border-radius:4px; font-size:1rem; }
+#avdist .av-err{ color:var(--danger,#ff7b6f); font-size:.82rem; min-height:1em; padding:4px 16px 0; }
+#avdist .av-foot{ display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; padding:10px 16px 14px; }
+#avdist .av-foot button{ padding:10px 16px; border-radius:6px; font-weight:700; font-size:.88rem; cursor:pointer; border:1px solid var(--line,#2c2218); background:transparent; color:var(--text,#f3eedf); }
+#avdist .av-foot button.pri{ background:var(--band,#FF8A1F); color:#000; border-color:var(--band,#FF8A1F); }
+#avdist .av-foot button:disabled{ opacity:.4; cursor:not-allowed; }
+</style>
+<div id="avdist" role="dialog" aria-modal="false" aria-labelledby="avdist-tit">
+  <div class="av-head" id="avdist-head">
+    <div class="av-ico">🔔</div>
+    <div><h3 id="avdist-tit">Alguma carga distribuída não foi adicionada?</h3><p>Conferência de rotina · confirme as cargas já distribuídas e registre-as agora.</p></div>
+    <button class="av-x" type="button" onclick="avDistFechar()" title="Fechar">✕</button>
+  </div>
+  <div class="av-body">
+    <p class="av-sub" id="avdist-sub"></p>
+    <div class="av-lista" id="avdist-lista"></div>
+    <div class="av-prod" id="avdist-prod">Este turno ainda não tem a quantidade de produtivos. Informe-a para registrar a distribuição:<input type="number" id="avdist-prodn" min="1" step="1" inputmode="numeric" placeholder="Ex.: 7"></div>
+  </div>
+  <div class="av-err" id="avdist-err"></div>
+  <div class="av-foot">
+    <button type="button" onclick="avDistFechar()">Nenhuma — está tudo em dia</button>
+    <button type="button" class="pri" id="avdist-ok" onclick="avDistConfirmar()" disabled>Distribuir selecionadas</button>
+  </div>
+</div>
+<script id="avdist-js">
+/* ===== AVISO A CADA 1 HORA (Conf30 e Encarregado, na visão Distribuição): "Alguma carga distribuída não adicionada?" + fila para selecionar ===== */
+(function(){
+  const UMA_HORA = 60 * 60 * 1000;
+  const KEY = 'avDistProx';
+  const $ = id => document.getElementById(id);
+  let aberto = false;
+
+  function elegivel(){
+    const u = (typeof currentUser !== 'undefined') ? currentUser : null;
+    if(!u || u._vigia) return false;
+    if(u.role !== 'conferente') return false;                       // Conf30 e Encarregado em Distribuição (Recebimento = operador · Admin fica de fora)
+    if(u.visao === 'recebimento' || u.visao === 'expedicao') return false;
+    if(window.self !== window.top) return false;                    // não aparece na prévia do celular
+    const app = $('app'); if(!app || app.style.display === 'none') return false;
+    return true;
+  }
+  function chave(){ const u = currentUser; return KEY + ':' + (u && u.id ? u.id : (u && u.nome) || ''); }
+  function proximoLer(){ try{ return Number(localStorage.getItem(chave())) || 0; }catch(e){ return 0; } }
+  function proximoGravar(t){ try{ localStorage.setItem(chave(), String(t)); }catch(e){} }
+  function ocupado(){
+    if(document.visibilityState === 'hidden') return true;
+    if(document.querySelector('.modal-overlay.open')) return true;
+    const ae = document.activeElement;
+    return !!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.closest('#app'));   // não interrompe quem está digitando
+  }
+  function fila(){
+    return pisoData.filter(pisoNaFila).slice().sort((a, b) => ((cargaCritica(b) ? 1 : 0) - (cargaCritica(a) ? 1 : 0)) || pisoAgingOrdem(a, b));
+  }
+  function selecionadas(){ return [...document.querySelectorAll('#avdist-lista input:checked')].map(i => i.value); }
+  function atualizaBotao(){ const n = selecionadas().length; const b = $('avdist-ok'); b.disabled = n === 0; b.textContent = n ? 'Distribuir selecionadas (' + n + ')' : 'Distribuir selecionadas'; }
+
+  function desenhar(){
+    const f = fila();
+    const t = (typeof turnoAtivo !== 'undefined') ? turnoAtivo : '';
+    $('avdist-sub').textContent = f.length ? 'Fila de distribuição · ' + f.length + ' carga' + (f.length > 1 ? 's' : '') + ' aguardando · turno ' + t : '';
+    $('avdist-lista').innerHTML = f.length ? f.map(r => {
+      const crit = cargaCritica(r);
+      return `<label class="av-item ${crit ? 'crit' : ''}"><input type="checkbox" value="${escapeHtml(String(r.carga).trim())}">
+        <div><div class="av-t">Carga ${escapeHtml(r.carga)}${r.doca ? '<small>Doca ' + escapeHtml(r.doca) + '</small>' : ''}</div>
+        <div class="av-f">${escapeHtml(r.fornecedor)}</div>${crit ? '<div class="av-crit">⚠ Crítico · ' + Math.abs(Number(r.d1)) + ' dias no D-1</div>' : ''}</div>
+        <div class="av-m"><b>${fmtInt(r.volume || 0)}</b> vol<br>${escapeHtml(r.sku == null ? 0 : r.sku)} SKU<br>D-1 ${escapeHtml(r.d1 == null ? 0 : r.d1)}</div></label>`;
+    }).join('') : '<div class="av-vazio">Nenhuma carga aguardando distribuição na fila no momento.</div>';
+    $('avdist-prod').classList.toggle('on', f.length > 0 && precisaProdutivos());
+    $('avdist-err').textContent = '';
+    atualizaBotao();
+  }
+
+  window.avDistAbrir = function(){
+    if(aberto) return;
+    aberto = true;
+    const box = $('avdist'); box.style.left = '50%'; box.style.top = '50%';
+    desenhar();
+    box.classList.add('open');
+    try{ if(navigator.vibrate) navigator.vibrate([200, 100, 200]); }catch(e){}
+  };
+  window.avDistFechar = function(){
+    aberto = false;
+    $('avdist').classList.remove('open');
+    proximoGravar(Date.now() + UMA_HORA);   // fechou ou respondeu: volta a perguntar daqui a 1 hora
+  };
+  window.avDistConfirmar = function(){
+    const nums = selecionadas();
+    if(!nums.length) return;
+    if(typeof somenteLeitura === 'function' && somenteLeitura()){ $('avdist-err').textContent = 'Sem permissão para distribuir neste turno.'; return; }
+    if(precisaProdutivos()){
+      const n = parseInt($('avdist-prodn').value, 10);
+      if(!(n >= 1)){ $('avdist-err').textContent = 'Informe a quantidade de produtivos (mínimo 1) para distribuir.'; $('avdist-prodn').focus(); return; }
+      const t = turnoAtivo;
+      if(!distExtras[t]) distExtras[t] = distExtrasVazio();
+      distExtras[t].qtdProdutivos = n;
+    }
+    let feitas = 0;
+    nums.forEach(num => {
+      const idx = pisoData.findIndex(r => String(r.carga).trim() === num && pisoNaFila(r));   // reencontra pelo número (os índices mudam a cada distribuição)
+      if(idx === -1) return;
+      distribuirCarga(idx); feitas++;
+    });
+    showToast(feitas ? '✔ ' + feitas + ' carga' + (feitas > 1 ? 's' : '') + ' distribuída' + (feitas > 1 ? 's' : '') + '.' : 'Essas cargas não estão mais na fila.', !feitas);
+    avDistFechar();
+  };
+
+  document.addEventListener('change', e => { if(e.target.closest && e.target.closest('#avdist-lista')) atualizaBotao(); });
+
+  /* janela flutuante: dá para arrastar pelo título */
+  (function(){
+    const h = $('avdist-head'), box = $('avdist'); let dx = 0, dy = 0, mv = false;
+    h.addEventListener('pointerdown', e => { if(e.target.closest('button')) return; const r = box.getBoundingClientRect(); dx = e.clientX - r.left; dy = e.clientY - r.top; mv = true; h.setPointerCapture(e.pointerId); box.style.transform = 'none'; box.style.left = r.left + 'px'; box.style.top = r.top + 'px'; });
+    h.addEventListener('pointermove', e => { if(!mv) return; box.style.left = Math.max(0, Math.min(innerWidth - 80, e.clientX - dx)) + 'px'; box.style.top = Math.max(0, Math.min(innerHeight - 60, e.clientY - dy)) + 'px'; });
+    h.addEventListener('pointerup', () => { mv = false; });
+  })();
+
+  /* relógio: confere a cada 30 s; o 1º aviso vem 1 hora depois de entrar (e sobrevive a recarregar a página) */
+  setInterval(() => {
+    if(!elegivel()){ return; }
+    let prox = proximoLer();
+    if(!prox){ proximoGravar(Date.now() + UMA_HORA); return; }
+    if(Date.now() < prox || aberto) return;
+    if(ocupado()) return;                  // tenta de novo no próximo ciclo
+    avDistAbrir();
+  }, 30000);
+})();
+</script>
 </body>
 </html>

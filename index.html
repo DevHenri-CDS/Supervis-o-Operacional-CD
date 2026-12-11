@@ -13670,10 +13670,9 @@ window.expNuvemChegou = function(){
 const E=v=>String(v==null?'':v).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'), K=v=>String(v==null?'':v).trim();
 function modal(t,html){let m=document.getElementById('xm');if(!m){m=document.createElement('div');m.id='xm';document.body.appendChild(m);}
  m.innerHTML=`<button style="float:right" onclick="this.parentNode.remove()">Fechar</button><h3>${t}</h3>${html}`;return m;}
-let progOn=false;
 const podeD=r=>['CARGA ETIQUETADA','PARCIALMENTE DISTRIBUIDA'].includes(r.status);
 window.xProg=i=>{const r=pisoData[i];if(!r)return;if(r.prog)delete r.prog;else{r.prog=turnoAtivo||'T1';r.progPor=currentUser.nome;}savePiso();renderAll();};
-window.xDist=i=>{if(progOn){xProg(i);return;}if(precisaProdutivos()){abrirProdutivosModal(i);return;}delete pisoData[i].prog;distribuirCarga(i);};
+window.xDist=i=>{if(precisaProdutivos()){abrirProdutivosModal(i);return;}delete pisoData[i].prog;distribuirCarga(i);};
 const base=renderPiso;
 renderPiso=function(){base.apply(this,arguments);
  const box=document.getElementById('tbody-piso'),role=currentUser.role;
@@ -13701,7 +13700,6 @@ function ghosts(){['T1','T2','T3'].forEach(t=>{const b=document.getElementById('
  b.querySelectorAll('.fantasma').forEach(x=>x.remove());
  pisoData.forEach((r,i)=>{if(r.prog!==t)return;b.insertAdjacentHTML('beforeend','<tr class="fantasma">'+[r.produtivo,r.doca,r.carga,r.fornecedor,r.liberacao,r.d1,fmtInt(r.volume||0),r.sku,'—','—',t,r.progPor||'—'].map(v=>`<td>${E(v)}</td>`).join('')+`<td><button class="xb" onclick="xProg(${i})">Remover</button></td></tr>`);});});}
 const ra=renderAll;renderAll=function(){ra.apply(this,arguments);ghosts();const f=document.getElementById('panel-fila');if(f)f.style.display='none';};
-window.xTog=b=>{progOn=!progOn;document.querySelectorAll('.xtog').forEach(x=>x.textContent='Programação: '+(progOn?'ATIVA':'desativada'));};
 /* conferir cargas */
 window.xConf=()=>{const tem=new Set(pisoData.map(r=>K(r.carga)));const F=pisoRelCandidatas().filter(g=>!tem.has(K(g.carga))&&!cargaJaDistribuida(g.carga));
  const m=modal('Conferir Cargas',F.length?'<p>Cargas 100% montadas que não estão no piso:</p>'+F.map((g,n)=>`<p>⚠️ <b>${E(g.carga)}</b> · ${E(g.fornecedor)} <button data-n="${n}">Adicionar</button><button data-x="1">Não adicionar</button></p>`).join(''):'<p>✔ Nenhuma carga faltando.</p>');
@@ -13775,5 +13773,6 @@ window.pmMenu=()=>{const m=modal('Produtivo Móvel: ver como',['operador','encar
 .xr .l1{font-size:15px}.xr .df .l2 em,.xr .df .l2 select.st{margin-top:5px}
 .xr .l2>span{margin-top:5px;font-size:13px}
 </style>
+<style>.xtog{display:none!important}</style>
 </body>
 </html>

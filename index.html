@@ -1632,7 +1632,7 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
 <body>
 <div id="toast-layer"></div>
 <div id="nuvem-banner" role="alert"></div>
-<div id="op-prevbar"><span>👁 Visualizando como <b>Operador</b> (celular) — nada é gravado aqui</span><button type="button" onclick="opPreviewAviso()">🔔 Testar aviso</button><button type="button" onclick="opPreviewToggle()">✕ Sair da visualização</button></div>
+<div id="op-prevbar"><span>👁 Visualizando como <b>Operador</b> (celular) — nada é gravado aqui</span><button type="button" onclick="opPreviewAviso()">🔔 Testar aviso</button><button type="button" onclick="pmMenu()">✕ Sair da visualização</button></div>
 <div id="op-aviso" class="op-full" data-ro-ok><div class="opav-ico">🖨</div><h1 id="opav-t">IMPRESSA!</h1><div id="opav-body"></div><button type="button" id="opav-ok" class="opb" onclick="opAvisoOk()">OK, VI</button></div>
 <div id="op-calc" class="op-full" data-ro-ok>
   <div class="opcl-head"><div><div class="opcl-t">🏷 ETIQUETAR</div><div id="opcl-sub"></div></div><button type="button" class="opb" onclick="opCalcFechar()">✕ Fechar</button></div>
@@ -1713,7 +1713,7 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
     <div id="tv-topclock"><b id="tv-topclock-h"></b><small id="tv-topclock-d"></small></div>
     <div class="actions">
       <button class="btn btn-ghost btn-sm so-admin" onclick="openAbasModal()" title="Renomear as guias (só Administrador)">✎ Guias</button>
-      <button class="btn btn-ghost btn-sm so-admin" onclick="opPreviewToggle()" title="Ver como o Operador enxerga no celular">📱 Ver como Operador</button>
+      <button class="btn btn-ghost btn-sm so-admin" onclick="opPreviewToggle()" title="Ver como o Operador enxerga no celular">📱 Produtivo Móvel</button>
       <span class="tag" id="sync-status">Nuvem: conectando…</span>
       <button class="btn btn-ghost btn-sm btn-baixar-relprod btn-resumo-dl" id="btn-baixar-resumo" onclick="resumoMenu(event)" title="Baixar a foto (PNG) ou imprimir: Cargas no Piso, o Resumo da Distribuição, o Painel Cargas Montadas e a Produtividade Dia — Agrupamento">⬇ Resumo</button>
       <button class="btn btn-ghost btn-sm" onclick="openQrModal()">Código do site</button>
@@ -2092,7 +2092,7 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
       </div>
       <div class="rel-atualiz" id="cross-atualizacao"></div>
       <div class="cross-bar no-print" data-ro-ok>
-        <label class="cross-est-lb">Estação (Programação CD Secos)
+        <label class="cross-est-lb">Loja
           <select class="cross-est-sel" onchange="crossSetEst(this.value)" title="Mostra só as lojas da estação escolhida"></select>
         </label>
       </div>
@@ -2140,7 +2140,7 @@ body.role-operador .btn-baixar-relprod{ display:none !important; }
       </div>
       <div class="cross-bar cross-bar-top no-print" data-ro-ok>
         <button class="btn btn-primary" style="width:auto; display:none;" id="btn-print-cross" onclick="imprimirRelatorioCross()">🖨 Imprimir relatório (frente e verso)</button>
-        <label class="cross-est-lb">Estação (Programação CD Secos)
+        <label class="cross-est-lb">Loja
           <select class="cross-est-sel" onchange="crossSetEst(this.value)" title="Mostra só as lojas da estação escolhida"></select>
         </label>
         <label class="cross-est-lb">Layout de impressão
@@ -6235,13 +6235,11 @@ function cmpNat(a, b){ return String(a || '').localeCompare(String(b || ''), 'pt
 let crossEstSel = '';   // '' = todas as estações; senão o índice da estação (0 = estação 1)
 function crossEstAtual(){
   if(crossEstSel === '') return null;
-  const e = (sepData.estacoes || [])[Number(crossEstSel)];
-  if(!e){ crossEstSel = ''; return null; }
-  return e;
+  return { lojas:[crossEstSel] };
 }
 function crossEstLojasSet(){
   const e = crossEstAtual();
-  return e ? new Set((e.lojas || []).map(sepKey).filter(Boolean)) : null;
+  return e ? new Set(crossRawData.filter(r => Number(lojaImpressa(r.destino)) === Number(crossEstSel)).map(r => sepKey(r.destino)).concat('-')) : null;
 }
 function crossRowsFiltradas(){
   const set = crossEstLojasSet();
@@ -6254,13 +6252,8 @@ function crossSetEst(v){
 }
 function renderCrossEstSelects(){
   const est = sepData.estacoes || [];
-  if(crossEstSel !== '' && !est[Number(crossEstSel)]) crossEstSel = '';
-  const opts = ['<option value="">Todas as estações</option>'].concat(est.map((e, i) => {
-    const n = (e.lojas || []).length;
-    const nome = e.produtivo ? ' · ' + sepEsc(e.produtivo) : '';
-    return `<option value="${i}" ${String(i) === crossEstSel ? 'selected' : ''}>Estação ${i + 1}${nome} (${n} loja${n === 1 ? '' : 's'})</option>`;
-  })).join('');
-  document.querySelectorAll('.cross-est-sel').forEach(sel => {
+  const opts = '<option value="">Todas as lojas</option>' + Array.from({length:31},(_,i)=>`<option value="${i+1}">Loja ${String(i+1).padStart(2,'0')}</option>`).join('');
+  document.querySelectorAll('select.cross-est-sel[onchange^="crossSetEst"]').forEach(sel => {
     sel.innerHTML = opts;
     sel.value = crossEstSel;
     sel.classList.toggle('on', crossEstSel !== '');
@@ -6546,7 +6539,7 @@ function renderCrossPendencias(){
   const estF = crossEstAtual();
   const sub = document.getElementById('cross-pend-sub');
   if(sub) sub.textContent = estF
-    ? 'Filtrado pela Estação ' + (Number(crossEstSel) + 1) + ': ' + ((estF.lojas || []).length ? (estF.lojas || []).map(sepNomeLoja).join(', ') : 'nenhuma loja na estação')
+    ? 'Filtrado pela Loja ' + crossEstSel + ': ' + ((estF.lojas || []).length ? (estF.lojas || []).map(sepNomeLoja).join(', ') : 'nenhuma loja na estação')
     : 'Cargas com % de agrupamento acima de 1% · Pedido: Cross-Docking · ordem: aging (maior → menor)';
 
   const tbody = document.getElementById('tbody-cross-pend');
@@ -6561,7 +6554,7 @@ function renderCrossPendencias(){
 
   if(pendencias.length === 0){
     const msg = crossEstAtual()
-      ? 'Nenhuma carga pendente para as lojas da estação ' + (Number(crossEstSel) + 1) + '.'
+      ? 'Nenhuma carga pendente para as lojas da loja ' + crossEstSel + '.'
       : 'Nenhuma carga pendente no relatório Cross.';
     tbody.innerHTML = `<tr class="empty-row"><td colspan="10">${msg}</td></tr>`;
   }
@@ -6777,7 +6770,7 @@ function relHtmlClassico(d){
     </tr>`;
   });
   const linhaEst = d.estF
-    ? `<div class="cp-meta">Estação ${Number(crossEstSel) + 1}${d.estF.produtivo ? ' · ' + escapeHtml(d.estF.produtivo) : ''} · lojas: ${escapeHtml((d.estF.lojas || []).map(sepNomeLoja).join(', '))}</div>`
+    ? `<div class="cp-meta">Loja ${crossEstSel}${d.estF.produtivo ? ' · ' + escapeHtml(d.estF.produtivo) : ''} · lojas: ${escapeHtml((d.estF.lojas || []).map(sepNomeLoja).join(', '))}</div>`
     : '';
   const linhasCargas = d.ordemCarga.map(c =>
     `<div class="cp-carga">Cargas: ${escapeHtml(c)} - ${escapeHtml(d.porCarga[c].forn)} - ${fmtInt(d.porCarga[c].vol)}u</div>`).join('');
@@ -13649,5 +13642,93 @@ window.expNuvemChegou = function(){
   }, e => { console.error('Expedição (nuvem):', e); pronta(); });
 </script>
 
+
+<style>
+.cross-duo{grid-template-columns:minmax(0,1fr)!important}
+#tbody-piso.xl{display:block!important;overflow-x:auto}
+.xl table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #555;border-radius:14px;overflow:hidden;background:#fff;color:#000;font-weight:700;font-size:14px}
+.xl th{background:#ffe699;color:#000;padding:6px}.xl td{padding:3px 6px;text-align:center;border-top:1px solid #bbb;border-right:1px solid #ddd}
+.xl .ok{background:#c6efce}.xl .pe{background:#ffc7ce}.xl button,.xl select{font-size:11px;padding:2px 6px;margin:1px;width:auto}
+.xl .fa td{opacity:.6}
+.fantasma{opacity:.4;font-style:italic}
+#xm{position:fixed;inset:3%;z-index:99999;background:#fff;color:#000;border-radius:14px;padding:14px;overflow:auto;box-shadow:0 0 0 100vmax #000a}
+#xm table{width:100%;border-collapse:collapse}#xm td,#xm th{border:1px solid #999;padding:4px}
+#xm button,#xm select,#xm input,.xb{padding:7px 12px;margin:3px;border-radius:8px;border:1px solid #888;background:#f28c28;color:#000;font-weight:700;cursor:pointer}
+</style>
+<script>
+(function(){
+const E=v=>String(v==null?'':v).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'), K=v=>String(v==null?'':v).trim();
+function modal(t,html){let m=document.getElementById('xm');if(!m){m=document.createElement('div');m.id='xm';document.body.appendChild(m);}
+ m.innerHTML=`<button style="float:right" onclick="this.parentNode.remove()">Fechar</button><h3>${t}</h3>${html}`;return m;}
+let progOn=false;
+const podeD=r=>['CARGA ETIQUETADA','PARCIALMENTE DISTRIBUIDA'].includes(r.status);
+window.xProg=i=>{const r=pisoData[i];if(!r)return;if(r.prog)delete r.prog;else r.prog=turnoAtivo||'T1';savePiso();renderAll();};
+window.xDist=i=>{if(progOn){xProg(i);return;}if(precisaProdutivos()){abrirProdutivosModal(i);return;}delete pisoData[i].prog;distribuirCarga(i);};
+const base=renderPiso;
+renderPiso=function(){base.apply(this,arguments);
+ const box=document.getElementById('tbody-piso'),role=currentUser.role;
+ box.classList.remove('xl');
+ if(role==='operador'||role==='tv'||role==='gerente')return;
+ const perm={editAll:role==='admin',markStatus:ehAdminLike(role),prio:ehAdminLike(role),mark:true};
+ const vis=STATUS_VISIVEL[role],q=(pisoBusca||'').toLowerCase();
+ const L=pisoData.map((row,i)=>({row,i})).filter(({row:r})=>(!vis||vis.includes(r.status))&&(!pisoFiltroStatus||r.status===pisoFiltroStatus)&&(!q||(r.carga+' '+r.fornecedor).toLowerCase().includes(q))).sort((a,b)=>pisoAgingOrdem(a.row,b.row));
+ box.classList.add('xl');
+ box.innerHTML='<table><thead><tr>'+['Produtivo','Doca','Carga','Fornecedor','Liberação','D-1','Volume','SKU','Status','Obs.','Ações'].map(x=>`<th>${x}</th>`).join('')+'</tr></thead><tbody></tbody></table>';
+ L.forEach(({row:r,i})=>{const tr=document.createElement('tr');if(r.prog)tr.className='fa';
+  tr.innerHTML=[r.produtivo,r.doca,r.carga,r.fornecedor,r.liberacao,r.d1,fmtInt(r.volume||0),r.sku,r.status,r.obs,''].map(v=>`<td>${E(v)}</td>`).join('');
+  const td=tr.children;td[8].className=r.status==='CARGA ETIQUETADA'?'ok':/PENDENTE/.test(r.status)?'pe':'';
+  const card=buildPisoRow(r,i,perm,1);
+  card.querySelectorAll('select,input,textarea,button,[onclick]').forEach(el=>{
+   if(/distribu/i.test((el.getAttribute('onclick')||'')+el.textContent)&&el.tagName!=='SELECT')return;
+   if(el.tagName==='SELECT'&&[...el.options].some(o=>o.text.includes('ETIQUETA'))){td[8].textContent='';td[8].appendChild(el);}else td[10].appendChild(el);});
+  if(podeD(r))td[10].insertAdjacentHTML('beforeend',`<button class="xb" onclick="xDist(${i})">Distribuir</button>`);
+  td[10].insertAdjacentHTML('beforeend',`<button class="xb" onclick="xProg(${i})">${r.prog?'✓ Programada':'Programação'}</button>`);
+  box.querySelector('tbody').appendChild(tr);});
+ ghosts();
+};
+function ghosts(){['T1','T2','T3'].forEach(t=>{const b=document.getElementById('tbody-dist-'+t);if(!b)return;
+ b.querySelectorAll('.fantasma').forEach(x=>x.remove());
+ pisoData.filter(r=>r.prog===t).forEach(r=>b.insertAdjacentHTML('beforeend',`<tr class="fantasma"><td colspan="20">👻 Programada: ${E(r.carga)} · ${E(r.fornecedor)} · ${fmtInt(r.volume||0)} vol · ${E(r.sku)} SKU</td></tr>`));});}
+const ra=renderAll;renderAll=function(){ra.apply(this,arguments);ghosts();const f=document.getElementById('panel-fila');if(f)f.style.display='none';};
+window.xTog=b=>{progOn=!progOn;document.querySelectorAll('.xtog').forEach(x=>x.textContent='Programação: '+(progOn?'ATIVA':'desativada'));};
+['T1','T2','T3'].forEach(t=>{const p=document.getElementById('panel-dist-'+t);if(p)p.insertAdjacentHTML('afterbegin','<button class="xb xtog so-nao-tv" onclick="xTog()">Programação: desativada</button>');});
+/* conferir cargas */
+window.xConf=()=>{const tem=new Set(pisoData.map(r=>K(r.carga)));const F=pisoRelCandidatas().filter(g=>!tem.has(K(g.carga))&&!cargaJaDistribuida(g.carga));
+ const m=modal('Conferir Cargas',F.length?'<p>Cargas 100% montadas que não estão no piso:</p>'+F.map((g,n)=>`<p>⚠️ <b>${E(g.carga)}</b> · ${E(g.fornecedor)} <button data-n="${n}">Adicionar</button><button data-x="1">Não adicionar</button></p>`).join(''):'<p>✔ Nenhuma carga faltando.</p>');
+ m.onclick=e=>{const d=e.target.dataset;if(d.x)e.target.parentNode.remove();if(d.n){if(!pisoRelPode()){showToast('Sem permissão.',true);return;}const g=F[d.n];
+  pisoData.push({produtivo:'',doca:'',carga:g.carga,fornecedor:g.fornecedor||'',liberacao:g.recebimento||'',d1:agingDias(g.ref)||0,volume:g.montado,sku:g.skus.size,departamento:'',status:'PENDENTE DE ETIQUETAGEM',obs:''});savePiso();renderAll();e.target.parentNode.remove();}};};
+const pp=document.getElementById('panel-piso');if(pp)pp.insertAdjacentHTML('afterbegin','<button class="xb no-print" onclick="xConf()">🔍 Conferir Cargas</button>');
+/* consulta e modelos de impressão */
+let F=[];
+window.xCons=()=>{const u=f=>[...new Set(crossRawData.map(f))].sort((a,b)=>String(a).localeCompare(b,'pt',{numeric:true}));
+ const sel=(id,t,l)=>`<select id="${id}"><option value="">${t}</option>${l.map(v=>`<option>${E(v)}</option>`).join('')}</select>`;
+ const m=modal('Consultar Rel CD SECOS',sel('xs','Todos os status',u(r=>r.status))+sel('xl','Todas as lojas',u(r=>lojaImpressa(r.destino)))+sel('xf','Todos os fornecedores',u(r=>r.fornecedor))+'<div>Modelos de impressão: <button data-m="1">1 · Grande</button><button data-m="2">2 · Por loja</button><button data-m="3">3 · Cartões</button></div><div id="xr"></div>');
+ const val=id=>m.querySelector('#'+id).value;
+ const run=()=>{F=crossRawData.filter(r=>(!val('xs')||r.status===val('xs'))&&(!val('xl')||lojaImpressa(r.destino)===val('xl'))&&(!val('xf')||r.fornecedor===val('xf')));
+  m.querySelector('#xr').innerHTML=`<p>${F.length} linhas${F.length>500?' (mostrando 500)':''}</p>`+tab(F.slice(0,500));};
+ m.onchange=run;m.onclick=e=>{if(e.target.dataset.m)prev(e.target.dataset.m);};run();};
+const C=[['Status','status'],['Loja','destino'],['Cód','cod'],['Descrição','descricao'],['Qtd','qtd'],['Carga','carga'],['Fornecedor','fornecedor']];
+const tab=L=>'<table><thead><tr>'+C.map(c=>`<th>${c[0]}</th>`).join('')+'</tr></thead>'+L.map(r=>'<tr>'+C.map(c=>`<td>${E(r[c[1]])}</td>`).join('')+'</tr>').join('')+'</table>';
+function prev(n){const w=window.open('','_blank');if(!w)return;
+ const S=[...F].sort((a,b)=>lojaImpressa(a.destino).localeCompare(lojaImpressa(b.destino),'pt',{numeric:true}));
+ let body=tab(S);
+ if(n==2)body=[...new Set(S.map(r=>lojaImpressa(r.destino)))].map(l=>`<section><h1>LOJA ${E(l)}</h1><table><tr><th>Cód</th><th>Descrição</th><th>Qtd</th><th>Carga</th><th>✓</th></tr>${S.filter(r=>lojaImpressa(r.destino)===l).map(r=>`<tr><td>${E(r.cod)}</td><td>${E(r.descricao)}</td><td class="q">${E(r.qtd)}</td><td>${E(r.carga)}</td><td>☐</td></tr>`).join('')}</table></section>`).join('');
+ if(n==3)body='<div class="g">'+S.map(r=>`<div class="c"><b>LOJA ${E(lojaImpressa(r.destino))}</b><span>${E(r.qtd)}</span><br>${E(r.cod)} · ${E(r.descricao)}<br><small>${E(r.carga)} · ${E(r.fornecedor)}</small></div>`).join('')+'</div>';
+ w.document.write(`<meta charset="utf-8"><style>@page{size:A4 ${n==1?'landscape':'portrait'};margin:8mm}body{font:bold 16px Arial}table{width:100%;border-collapse:collapse}td,th{border:1.5px solid #000;padding:6px}section{break-after:page}h1{font-size:44px;margin:0 0 8px}.q{font-size:26px;text-align:center}.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.c{border:2px solid #000;border-radius:12px;padding:10px;break-inside:avoid}.c b{font-size:28px}.c span{float:right;font-size:38px}@media print{button{display:none}}</style><button onclick="print()">Imprimir este modelo</button>${body}`);w.document.close();}
+const tb=document.getElementById('rel-toolbar');if(tb)tb.insertAdjacentHTML('beforeend','<button class="xb" onclick="xCons()">📑 Consultar Rel CD SECOS</button>');
+/* copiar no formato original */
+const pc=parseCrossPaste;parseCrossPaste=function(raw){const r=pc(raw);try{if(r.length)localStorage.setItem('xraw',JSON.stringify({n:r.length,k:r[0].master+'|'+r[r.length-1].master,raw}));}catch(e){}return r;};
+copiarRelatorioCross=function(){const R=crossRawData||[];if(!R.length){showToast('Não há relatório para copiar.',true);return;}
+ let t='';try{const s=JSON.parse(localStorage.getItem('xraw'));if(s&&s.n===R.length&&s.k===R[0].master+'|'+R[R.length-1].master)t=s.raw;}catch(e){}
+ const orig=!!t;if(!t)t=R.map(r=>[r.agrupadora,r.master,r.status,r.destino,r.cod,r.descricao,r.embalagem||r.embl,r.qtd,r.carga,r.fornecedor,r.recebimento,'',''].join('\t')).join('\n');
+ navigator.clipboard.writeText(t).then(()=>showToast(orig?'Copiado exatamente como foi colado.':'Copiado no padrão de 13 colunas (as 2 últimas vazias).')).catch(()=>showToast('Não foi possível copiar.',true));};
+/* produtivo móvel */
+let antes=null;
+function ver(r){currentUser.role=r;['admin','encarregado','conferente','supervisor','operador','gerente','tv'].forEach(x=>document.body.classList.toggle('role-'+x,x===r));applySectorVisibility();switchTab('piso');renderAll();aplicarSomenteLeitura();}
+window.pmMenu=()=>{const m=modal('Produtivo Móvel: ver como',['operador','encarregado','conferente','gerente'].map(r=>`<button data-r="${r}">${r[0].toUpperCase()+r.slice(1)}</button>`).join(''));
+ m.onclick=e=>{const r=e.target.dataset.r;if(!r)return;m.remove();if(r==='operador'){opPreviewToggle();return;}antes=antes||currentUser.role;ver(r);
+  const v=document.createElement('button');v.className='xb';v.style.cssText='position:fixed;bottom:12px;left:12px;z-index:99999';v.textContent='Vendo como '+r+' · voltar';v.onclick=()=>{ver(antes);antes=null;v.remove();};document.body.appendChild(v);};};
+})();
+</script>
 </body>
 </html>

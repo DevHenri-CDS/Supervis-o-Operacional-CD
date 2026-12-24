@@ -5025,10 +5025,21 @@ function renderResumoDist(){
 
   const turnosAtivos = TURNOS.filter(t => distData.some(r => turnoDaCarga(r) === t));
 
-  if(turnosAtivos.length === 0){
-    container.innerHTML = '<div style="text-align:center; color:var(--text-dim); padding:22px; font-style:italic;">Nenhum turno com carga distribuída ainda.</div>';
-    return;
-  }
+  const soma = (L, c) => L.reduce((s,r)=>s+Number(r[c]||0),0);
+  const geral = TURNOS.map(t => {
+    const L = distData.filter(r => turnoDaCarga(r) === t), e = distExtras[t] || distExtrasVazio();
+    const P = (pisoData || []).filter(r => r.prog === t);
+    return [t, L.length, soma(L,'volume') + Number(e.estocadoFull||0) + Number(e.estocadoMix||0) + nrVol(e), soma(L,'sku') + nrSku(e), P.length, soma(P,'volume')];
+  });
+  const tot = [1,2,3,4,5].map(i => geral.reduce((s,l)=>s+l[i],0));
+  const linha = v => v.map((x,i)=>`<td>${i ? fmtInt(x) : x}</td>`).join('');
+  const bg = document.createElement('div');
+  bg.className = 'resumo-turno-block';
+  bg.innerHTML = `<h3 class="label-font">DISTRIBUIÇÃO GERAL</h3><div class="table-scroll"><table>
+    <thead><tr><th>Turno</th><th>Cargas</th><th>Volume</th><th>SKU</th><th>Cargas programadas</th><th>Volume programado</th></tr></thead>
+    <tbody>${geral.map(l => `<tr>${linha(l)}</tr>`).join('')}</tbody>
+    <tfoot><tr>${linha(['TOTAL GERAL', ...tot])}</tr></tfoot></table></div>`;
+  container.appendChild(bg);
 
   turnosAtivos.forEach(turno => {
     const linhas = distData.filter(r => turnoDaCarga(r) === turno);
@@ -6260,13 +6271,20 @@ function cmpNat(a, b){ return String(a || '').localeCompare(String(b || ''), 'pt
 
 /* filtro por estação (a da Programação CD Secos / guia Separação): só contam as lojas da estação escolhida */
 let crossEstSel = '';   // '' = todas as estações; senão o índice da estação (0 = estação 1)
+let crossEstAte = '';
+const lojaNum = d => { const m = lojaImpressa(d).match(/^(?:LOJA\s*)?(\d+)$/); return m ? Number(m[1]) : NaN; };
+function crossEstRotulo(){
+  const d = crossEstSel, a = crossEstAte;
+  return d && a ? (d === a ? d : d + ' a ' + a) : (d ? d + ' em diante' : 'até ' + a);
+}
+function crossSetAte(v){ crossEstAte = v; if(v && crossEstSel && Number(v) < Number(crossEstSel)){ crossEstAte = crossEstSel; crossEstSel = v; } renderCrossAll(); }
 function crossEstAtual(){
-  if(crossEstSel === '') return null;
+  if(crossEstSel === '' && crossEstAte === '') return null;
   return { lojas:[crossEstSel] };
 }
 function crossEstLojasSet(){
   const e = crossEstAtual();
-  return e ? new Set(crossRawData.filter(r => Number(lojaImpressa(r.destino)) === Number(crossEstSel)).map(r => sepKey(r.destino)).concat('-')) : null;
+  return e ? new Set(crossRawData.filter(r => { const n = lojaNum(r.destino); return n >= (Number(crossEstSel) || 0) && n <= (Number(crossEstAte) || 999); }).map(r => sepKey(r.destino)).concat('-')) : null;
 }
 function crossRowsFiltradas(){
   const set = crossEstLojasSet();
@@ -6275,16 +6293,23 @@ function crossRowsFiltradas(){
 }
 function crossSetEst(v){
   crossEstSel = v;
+  if(v && crossEstAte && Number(crossEstAte) < Number(v)) crossEstAte = v;
   renderCrossAll();
 }
 function renderCrossEstSelects(){
-  const est = sepData.estacoes || [];
-  const opts = '<option value="">Todas as lojas</option>' + Array.from({length:31},(_,i)=>`<option value="${i+1}">Loja ${String(i+1).padStart(2,'0')}</option>`).join('');
+  const nums = Array.from({length:58},(_,i)=>`<option value="${i+1}">Loja ${String(i+1).padStart(2,'0')}</option>`).join('');
   document.querySelectorAll('select.cross-est-sel[onchange^="crossSetEst"]').forEach(sel => {
-    sel.innerHTML = opts;
-    sel.value = crossEstSel;
-    sel.classList.toggle('on', crossEstSel !== '');
-    sel.disabled = false;
+    let ate = sel.parentNode.querySelector('select[data-ate]');
+    if(!ate){
+      ate = document.createElement('select'); ate.className = 'cross-est-sel'; ate.dataset.ate = '1';
+      ate.title = 'Última loja do intervalo'; ate.onchange = () => crossSetAte(ate.value);
+      sel.after(' até ', ate);
+    }
+    sel.title = 'Primeira loja do intervalo';
+    sel.innerHTML = '<option value="">Do começo</option>' + nums;
+    ate.innerHTML = '<option value="">Até o fim</option>' + nums;
+    sel.value = crossEstSel; ate.value = crossEstAte;
+    [sel, ate].forEach(x => { x.classList.toggle('on', x.value !== ''); x.disabled = false; });
   });
 }
 
@@ -6566,7 +6591,7 @@ function renderCrossPendencias(){
   const estF = crossEstAtual();
   const sub = document.getElementById('cross-pend-sub');
   if(sub) sub.textContent = estF
-    ? 'Filtrado pela Loja ' + crossEstSel + ': ' + ((estF.lojas || []).length ? (estF.lojas || []).map(sepNomeLoja).join(', ') : 'nenhuma loja na estação')
+    ? 'Filtrado pelas lojas ' + crossEstRotulo() + ': ' + ((estF.lojas || []).length ? (estF.lojas || []).map(sepNomeLoja).join(', ') : 'nenhuma loja na estação')
     : 'Cargas com % de agrupamento acima de 1% · Pedido: Cross-Docking · ordem: aging (maior → menor)';
 
   const tbody = document.getElementById('tbody-cross-pend');
@@ -6581,7 +6606,7 @@ function renderCrossPendencias(){
 
   if(pendencias.length === 0){
     const msg = crossEstAtual()
-      ? 'Nenhuma carga pendente para as lojas da loja ' + crossEstSel + '.'
+      ? 'Nenhuma carga pendente para as lojas ' + crossEstRotulo() + '.'
       : 'Nenhuma carga pendente no relatório Cross.';
     tbody.innerHTML = `<tr class="empty-row"><td colspan="10">${msg}</td></tr>`;
   }
@@ -6746,7 +6771,7 @@ function renderCrossAll(){
 function lojaImpressa(d){
   const k = normLoja(d);
   if(!k) return 'SEM DESTINO';
-  return /^\d{3}$/.test(k) ? k.slice(-2) : k;
+  return k.replace(/^((?:LOJA\s*)?)\d(\d{2})$/, '$1$2');
 }
 /* ---- Layouts de impressão do Relatório Montado: 1 Clássico (o de sempre) · 2 Executivo · 3 Conferência por loja ---- */
 const CROSS_IMPRESSORA = 'Na janela de impressão, escolha a impressora <b>1030-SUOP-001</b> (porta IP_10.30.2.235) e marque <b>Imprimir em ambos os lados</b>';
@@ -6797,7 +6822,7 @@ function relHtmlClassico(d){
     </tr>`;
   });
   const linhaEst = d.estF
-    ? `<div class="cp-meta">Loja ${crossEstSel}${d.estF.produtivo ? ' · ' + escapeHtml(d.estF.produtivo) : ''} · lojas: ${escapeHtml((d.estF.lojas || []).map(sepNomeLoja).join(', '))}</div>`
+    ? `<div class="cp-meta">Lojas ${crossEstRotulo()}${d.estF.produtivo ? ' · ' + escapeHtml(d.estF.produtivo) : ''} · lojas: ${escapeHtml((d.estF.lojas || []).map(sepNomeLoja).join(', '))}</div>`
     : '';
   const linhasCargas = d.ordemCarga.map(c =>
     `<div class="cp-carga">Cargas: ${escapeHtml(c)} - ${escapeHtml(d.porCarga[c].forn)} - ${fmtInt(d.porCarga[c].vol)}u</div>`).join('');
@@ -6818,7 +6843,7 @@ function relHtmlClassico(d){
 }
 
 function relEstTexto(d){
-  return d.estF ? `Estação ${Number(crossEstSel) + 1}${d.estF.produtivo ? ' · ' + escapeHtml(d.estF.produtivo) : ''} · lojas: ${escapeHtml((d.estF.lojas || []).map(sepNomeLoja).join(', '))}` : '';
+  return d.estF ? `Lojas ${crossEstRotulo()}${d.estF.produtivo ? ' · ' + escapeHtml(d.estF.produtivo) : ''} · lojas: ${escapeHtml((d.estF.lojas || []).map(sepNomeLoja).join(', '))}` : '';
 }
 
 function relHtmlExecutivo(d){
@@ -12410,7 +12435,7 @@ async function baixarResumo(modo){
     ids.forEach(id => {
       const el = document.getElementById(id); if(!el) return;
       const c = el.cloneNode(true);
-      c.style.display = 'block'; c.style.width = LARGURA + 'px'; c.style.margin = '0 0 12px';
+      c.style.setProperty('display', 'block', 'important'); c.style.width = LARGURA + 'px'; c.style.margin = '0 0 12px';
       host.appendChild(c); clones.push({ id, c });
     });
     document.body.appendChild(host);
@@ -14424,6 +14449,13 @@ body:not(.tv-mode) #tbody-piso.xl .xr>span:nth-child(2)::before{content:'Lib. '}
 body:not(.tv-mode) #tbody-piso.xl .xr>span:nth-child(3)::before{content:'D-1: '}
 body:not(.tv-mode) #tbody-piso.xl .xr>b.n::after{content:' vol'}
 body:not(.tv-mode) #tbody-piso.xl .xr>span:nth-child(5)::after{content:' SKU'}
+}
+</style>
+<style id="print-sem-faixas-css">
+@media print{
+html,body{background:#fff!important}
+tbody tr,tbody tr:nth-child(even),tbody tr:hover{background:transparent!important;box-shadow:none!important}
+#cross-print-area[data-layout] td,#cross-print-area[data-layout] .cx-chip-f{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
 }
 </style>
 </body>

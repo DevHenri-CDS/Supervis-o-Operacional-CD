@@ -8148,8 +8148,8 @@ function imprimirCargasPisoRetrato(){
 .pp-lay .ppl-kpi.crit.on .n{ color:#b01e1e; }
 .pp-lay .ppl-main{ display:grid; grid-template-columns:minmax(0,1.75fr) minmax(0,1fr); gap:14px; align-items:start; }
 .pp-lay .ppl-main.solo{ grid-template-columns:minmax(0,1fr); }
-.pp-lay .ppl-sec{ display:flex; justify-content:space-between; align-items:baseline; padding:5px 10px; background:#111; color:#fff; font-size:13px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; border-left:8px solid #FF8A1F; }
-.pp-lay .ppl-sec small{ font-size:10.5px; font-weight:600; letter-spacing:0; text-transform:none; color:#ddd; }
+.pp-lay .ppl-sec{ display:flex; justify-content:space-between; align-items:baseline; padding:5px 10px; background:#FFE3C2; color:#111; font-size:13px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; border-left:8px solid #FF8A1F; }
+.pp-lay .ppl-sec small{ font-size:10.5px; font-weight:600; letter-spacing:0; text-transform:none; color:#444; }
 .pp-lay .ppl-hw{ display:grid; grid-template-columns:1fr; gap:10px; }
 .pp-lay .nc2 .ppl-hw{ grid-template-columns:1fr 1fr; }
 .pp-lay .ppl-hw .ppl-h:nth-child(2){ display:none; }
@@ -8163,8 +8163,8 @@ function imprimirCargasPisoRetrato(){
 .pp-lay .ppl-r.pe{ border-left-color:#d62828; }
 .pp-lay .ppl-r.prio{ background:#fff4e0; box-shadow:inset 0 0 0 1.5px #FF8A1F; }
 .pp-lay .ppl-r.crit .d1{ color:#b01e1e; }
-.pp-lay .ppl-r .dk{ text-align:center; font-size:15px; font-weight:900; background:#111; color:#fff; border-radius:5px; padding:2px 0; line-height:1.1; }
-.pp-lay .ppl-r .dk small{ display:block; font-size:7px; font-weight:700; letter-spacing:.06em; color:#FFB866; text-transform:uppercase; }
+.pp-lay .ppl-r .dk{ text-align:center; font-size:15px; font-weight:900; background:#FFE3C2; color:#111; border-radius:5px; padding:2px 0; line-height:1.1; }
+.pp-lay .ppl-r .dk small{ display:block; font-size:7px; font-weight:700; letter-spacing:.06em; color:#9a5200; text-transform:uppercase; }
 .pp-lay .ppl-r .l1{ display:flex; gap:8px; align-items:baseline; min-width:0; }
 .pp-lay .ppl-r .l1 .n{ font-size:15px; font-weight:900; }
 .pp-lay .ppl-r .l1 b:last-child{ font-size:12px; overflow-wrap:anywhere; }
@@ -8231,8 +8231,8 @@ function imprimirCargasPisoRetrato(){
     return Math.max(z, 0.35);
   };
   const z1 = medir(1);
-  const z2 = vis.length > 8 ? medir(2) : 0;
-  const nc = z2 > z1 ? 2 : 1, z = Math.max(z1, z2);
+  const z2 = vis.length > 1 ? medir(2) : 0;
+  const nc = z2 ? 2 : 1, z = z2 || z1;
   fit.classList.toggle('nc2', nc === 2);
   fit.style.width = (1060 / z) + 'px';
   fit.style.zoom = z;
@@ -13775,6 +13775,10 @@ function modal(t,html){let m=document.getElementById('xm');if(!m){m=document.cre
 const podeD=r=>['CARGA ETIQUETADA','PARCIALMENTE DISTRIBUIDA'].includes(r.status);
 window.xProg=i=>{const r=pisoData[i];if(!r)return;if(r.prog)delete r.prog;else{r.prog=turnoAtivo||'T1';r.progPor=currentUser.nome;}savePiso();renderAll();};
 window.xDist=i=>{if(precisaProdutivos()){abrirProdutivosModal(i);return;}delete pisoData[i].prog;distribuirCarga(i);};
+window.xDistProg=i=>{const r=pisoData[i];if(!r)return;
+ if(!currentUser||!PERFIS_DISTRIBUICAO.includes(currentUser.role)||somenteLeitura()){showToast('Sem permissão para distribuir neste turno.',true);return;}
+ if(!pisoNaFila(r)&&!podeD(r)){showToast('A carga '+r.carga+' ainda não está etiquetada.',true);return;}
+ xDist(i);};
 const base=renderPiso;
 renderPiso=function(){base.apply(this,arguments);
  const box=document.getElementById('tbody-piso'),role=currentUser.role;
@@ -13800,7 +13804,7 @@ renderPiso=function(){base.apply(this,arguments);
 };
 function ghosts(){['T1','T2','T3'].forEach(t=>{const b=document.getElementById('tbody-dist-'+t);if(!b)return;
  b.querySelectorAll('.fantasma').forEach(x=>x.remove());
- pisoData.forEach((r,i)=>{if(r.prog!==t)return;b.insertAdjacentHTML('beforeend','<tr class="fantasma">'+[r.produtivo,r.doca,r.carga,r.fornecedor,r.liberacao,r.d1,fmtInt(r.volume||0),r.sku,'—','—',t,r.progPor||'—'].map(v=>`<td>${E(v)}</td>`).join('')+`<td><button class="xb" onclick="xProg(${i})">Remover</button></td></tr>`);});});}
+ pisoData.forEach((r,i)=>{if(r.prog!==t)return;b.insertAdjacentHTML('beforeend','<tr class="fantasma">'+[r.produtivo,r.doca,r.carga,r.fornecedor,r.liberacao,r.d1,fmtInt(r.volume||0),r.sku,'—','—',t,r.progPor||'—'].map(v=>`<td>${E(v)}</td>`).join('')+`<td><button class="xb" onclick="xProg(${i})">Remover</button> <button class="xb" onclick="xDistProg(${i})">Distribuir</button></td></tr>`);});});}
 const ra=renderAll;renderAll=function(){ra.apply(this,arguments);ghosts();const f=document.getElementById('panel-fila');if(f)f.style.display='none';};
 /* conferir cargas */
 window.xConf=()=>{
@@ -14409,5 +14413,18 @@ new MutationObserver(go).observe(document.body,{childList:true,subtree:true,attr
   renderFechamentos = function(){ _rf.apply(this, arguments); try{ if(($('fech-busca-q').value || '').trim() || $('fech-busca-t').value) fechBuscar(); }catch(e){} };
 })();
 </script>
+<style id="piso-2col-css">
+@media(min-width:901px){
+body:not(.tv-mode) #tbody-piso.xl{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;overflow:visible}
+body:not(.tv-mode) #tbody-piso.xl>.xh{display:none}
+body:not(.tv-mode) #tbody-piso.xl>.piso-empty{grid-column:1/-1}
+body:not(.tv-mode) #tbody-piso.xl>.xr.xg{grid-template-columns:repeat(4,minmax(0,1fr))!important;min-width:0!important;margin:0;gap:6px;align-content:start}
+#tbody-piso.xl .xr .df,#tbody-piso.xl .xr .ac{grid-column:1/-1}
+body:not(.tv-mode) #tbody-piso.xl .xr>span:nth-child(2)::before{content:'Lib. '}
+body:not(.tv-mode) #tbody-piso.xl .xr>span:nth-child(3)::before{content:'D-1: '}
+body:not(.tv-mode) #tbody-piso.xl .xr>b.n::after{content:' vol'}
+body:not(.tv-mode) #tbody-piso.xl .xr>span:nth-child(5)::after{content:' SKU'}
+}
+</style>
 </body>
 </html>
